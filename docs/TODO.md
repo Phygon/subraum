@@ -44,5 +44,5 @@
   "record [on|off]", one file per title
 - [ ] Record Ogg and Opus streams
 - [x] Search within the playlist (J)
-- [ ] Gapless playback
+- [x] Gapless playback
 - [ ] Theme list to pick from, instead of only stepping through

@@ -5,6 +5,7 @@ mod buffered;
 pub mod eq;
 mod hls;
 mod opus;
+mod queued;
 mod record;
 mod source;
 pub mod spectrum;
@@ -21,6 +22,7 @@ use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use crate::playlist::Track;
 use buffered::{Starvation, buffered};
 use eq::{EqSettings, Equalized, Equalizer};
+use queued::{Queued, Ticket};
 pub use record::default_folder as recordings_folder;
 pub use tap::Samples;
 use tap::Tap;
@@ -70,6 +72,10 @@ struct Shared {
     record_error: Option<String>,
     /// The file name extension of the stream, if it can be recorded.
     format: Option<&'static str>,
+    /// The file which follows without a gap, and its ticket.
+    next: Option<(Track, Ticket)>,
+    /// Set when playback has moved on to it.
+    advanced: bool,
 }
 
 /// A stream the user wants to hear, which survives reconnects.
@@ -165,6 +171,46 @@ impl Engine {
         }
         shared.record = folder;
         Ok(())
+    }
+
+    /// Loads the file to play right after the current one, replacing what was
+    /// prepared before. Call this while the current one is still playing.
+    pub fn prepare(&mut self, track: Option<Track>) {
+        let mut shared = self.lock();
+        if shared.next.as_ref().map(|(track, _)| track) == track.as_ref() {
+            return;
+        }
+        if let Some((_, ticket)) = shared.next.take() {
+            ticket.cancel();
+        }
+        let Some(track @ Track::File { .. }) = track else {
+            return;
+        };
+        let ticket = Ticket::default();
+        shared.next = Some((track.clone(), ticket.clone()));
+        let generation = shared.generation;
+        drop(shared);
+        let shared = self.shared.clone();
+        let samples = self.samples.clone();
+        let equalizer = self.equalizer.clone();
+        thread::spawn(move || {
+            // A file which cannot be opened is reported when its turn comes.
+            if let Ok((source, _)) = source::open(&track, generation, &shared) {
+                source::update(&shared, generation, |s| {
+                    if let Some(player) = &s.player
+                        && !ticket.cancelled()
+                    {
+                        let source = Tap::new(Equalized::new(source, equalizer), samples);
+                        player.append(Queued::new(source, ticket));
+                    }
+                });
+            }
+        });
+    }
+
+    /// Whether the prepared file has started since the last call.
+    pub fn take_advanced(&mut self) -> bool {
+        std::mem::take(&mut self.lock().advanced)
     }
 
     /// Why recording has stopped by itself, reported once.
@@ -301,6 +347,15 @@ impl Engine {
 
     fn raw_status(&self) -> Status {
         let mut shared = self.lock();
+        if let Some((track, _)) = shared.next.take_if(|(_, ticket)| ticket.started()) {
+            shared.status = Status {
+                state: shared.status.state.clone(),
+                title: track.name(),
+                duration: track.duration(),
+                ..Status::default()
+            };
+            shared.advanced = true;
+        }
         if let Some(player) = &shared.player {
             let ended = player.empty();
             let position = player.get_pos();
@@ -328,6 +383,10 @@ impl Engine {
         shared.player = None;
         shared.starvation = None;
         shared.format = None;
+        if let Some((_, ticket)) = shared.next.take() {
+            ticket.cancel();
+        }
+        shared.advanced = false;
         shared.status = status;
     }
 

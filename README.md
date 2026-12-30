@@ -62,6 +62,7 @@ Playing needs a Vulkan capable graphics driver.
 - **Recording** of web radio (MP3 and AAC, also from HLS) as it is received,
   one file per title in `~/Music/Subraum/<station>/`. Cuts follow the title
   information of the station and may be off by a few seconds.
+- **Gapless** playback of files.
 - **Spectrum** display and a **ten band equalizer** with presets.
 - **Eleven themes:** Modern Dark, Light, Gruvbox, Nord, Console, Nemesis, and
   the text mode looks Commander, Terminal, Phosphor, Amber and Btop.

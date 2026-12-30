@@ -68,6 +68,8 @@ const CONTEXT: &str = "Player";
 const FALL: f32 = 0.04;
 const VOLUME_STEP: u8 = 5;
 const SEEK_STEP: Duration = Duration::from_secs(5);
+/// How long before the end of a file the following one is loaded.
+const PREPARE: Duration = Duration::from_secs(5);
 
 pub fn bind_keys(cx: &mut App) {
     let context = Some(CONTEXT);
@@ -546,7 +548,16 @@ impl PlayerView {
             .playlist
             .current()
             .is_some_and(|i| matches!(self.playlist.tracks()[i], Track::File { .. }));
-        let next = match self.engine.status().state {
+        let status = self.engine.status();
+        // The engine has moved on to the prepared file by itself.
+        if self.engine.take_advanced()
+            && let Some(next) = self.playlist.following_index()
+        {
+            self.playlist.select(next);
+            self.select(next, cx);
+        }
+        self.prepare_next();
+        let next = match status.state {
             State::Playing => {
                 self.failures = 0;
                 None
@@ -563,6 +574,21 @@ impl PlayerView {
         if let Some(next) = next {
             self.play(next, cx);
         }
+    }
+
+    /// Hands the following file to the engine shortly before the current one
+    /// ends, so that there is no gap between them.
+    fn prepare_next(&mut self) {
+        let status = self.engine.status();
+        let ending = matches!(status.state, State::Playing | State::Paused)
+            && status
+                .duration
+                .is_some_and(|d| d.saturating_sub(status.position) < PREPARE);
+        let next = ending
+            .then(|| self.playlist.following_index())
+            .flatten()
+            .map(|i| self.playlist.tracks()[i].clone());
+        self.engine.prepare(next);
     }
 
     pub(super) fn toggle_shuffle(&mut self, cx: &mut Context<Self>) {
