@@ -3,12 +3,18 @@
 use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
 
 use super::{Action, Display};
+use crate::ui::frame::drag_handle;
 use crate::ui::view::PlayerView;
 
 const SIDEBAR: f32 = 76.0;
 
 impl PlayerView {
-    pub(super) fn console(&mut self, display: Display, cx: &mut Context<Self>) -> Div {
+    pub(super) fn console(
+        &mut self,
+        display: Display,
+        own_frame: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let theme = self.theme().clone();
         let [first, second, third, fourth] = theme.panels;
 
@@ -34,7 +40,8 @@ impl PlayerView {
         let segment =
             |color: u32, width: f32, height: f32| div().w(px(width)).h(px(height)).bg(rgb(color));
 
-        let top = div()
+        let header = div()
+            .flex_1()
             .flex()
             .items_start()
             .gap_1()
@@ -48,6 +55,32 @@ impl PlayerView {
                     .text_color(rgb(first))
                     .child("SUBRAUM"),
             );
+        // The buttons are further blocks of the header, which serves as title
+        // bar without the one of the system.
+        let block = |button: Stateful<Div>, color: u32| {
+            button
+                .w(px(24.))
+                .h(px(16.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .font_family("DejaVu Sans Mono")
+                .text_xs()
+                .bg(rgb(color))
+                .text_color(rgb(theme.on_accent))
+        };
+        let size = block(self.size_button(cx), first);
+        let top = div().flex().items_start().gap_1();
+        let top = if own_frame {
+            let [restore, minimize, close] = self.control_buttons(cx);
+            top.child(drag_handle(header))
+                .child(size)
+                .child(block(restore, second))
+                .child(block(minimize, third))
+                .child(block(close, fourth).rounded_r(px(8.)))
+        } else {
+            top.child(header).child(size.rounded_r(px(8.)))
+        };
 
         let sidebar = div()
             .w(px(SIDEBAR))
@@ -58,7 +91,6 @@ impl PlayerView {
             .child(self.block("save", "SAVE", first, cx, Self::save_playlist))
             .child(self.block("radio", "RADIO", third, cx, Self::find_station))
             .child(self.block("theme", "THEME", fourth, cx, Self::next_theme))
-            .child(self.block("size", "MINI", first, cx, Self::next_size))
             .child(self.block("eq", "EQ", third, cx, Self::toggle_equalizer))
             .child(div().flex_1().bg(rgb(second)));
 

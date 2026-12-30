@@ -63,6 +63,8 @@ Playing needs a Vulkan capable graphics driver.
 - **Four themes:** Modern Dark, Console, and the text mode looks Commander and
   Terminal.
 - **Three sizes:** full window, mini player and a single line strip.
+- **Without title bar** (`f`), if the desktop allows it: a slim bar of its own
+  moves, minimizes and closes the window. On Windows from the next start.
 - **Media keys** and desktop media controls (MPRIS).
 - **Command line control** of the running player (Linux).
 
@@ -81,6 +83,7 @@ Playing needs a Vulkan capable graphics driver.
 | Ctrl+D | add or remove favourite |
 | `e` | equalizer |
 | `t`, `m` | next theme, next size |
+| `f` | system title bar off/on |
 | Ctrl+Q | quit |
 
 ## Command line

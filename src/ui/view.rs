@@ -25,6 +25,7 @@ use subraum::status::{Status, clock};
 use subraum::store;
 
 use super::equalizer::{self, EqPanel};
+use super::frame;
 use super::layouts::Display;
 use super::media;
 use super::search::{self, Search};
@@ -49,6 +50,7 @@ actions!(
         Save,
         ToggleShuffle,
         CycleRepeat,
+        ToggleFrame,
         FindStation,
         Forward,
         Backward,
@@ -86,6 +88,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-s", Save, context),
         KeyBinding::new("z", ToggleShuffle, context),
         KeyBinding::new("r", CycleRepeat, context),
+        KeyBinding::new("f", ToggleFrame, context),
         KeyBinding::new("ctrl-f", FindStation, context),
         KeyBinding::new("t", NextTheme, context),
         KeyBinding::new("ctrl-t", NextTheme, context),
@@ -114,6 +117,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("-", VolumeDown, context),
         KeyBinding::new("t", NextTheme, context),
         KeyBinding::new("m", NextSize, context),
+        KeyBinding::new("f", ToggleFrame, context),
         KeyBinding::new("/", FindStation, context),
         KeyBinding::new("ctrl-f", FindStation, context),
     ]);
@@ -149,6 +153,7 @@ type SavedState = (
     EqSettings,
     bool,
     Repeat,
+    bool,
 );
 
 pub struct PlayerView {
@@ -171,8 +176,14 @@ pub struct PlayerView {
     session_path: Option<PathBuf>,
     pub(super) media: Option<Media>,
     pub(super) size: ViewSize,
-    /// The view size the window has been resized for.
-    window_size: ViewSize,
+    /// The view size the window has been resized for, and whether it had
+    /// its own title bar.
+    window_size: (ViewSize, bool),
+    pub(super) frameless: bool,
+    /// What `frameless` was when the window was created.
+    pub(super) created_frameless: bool,
+    /// Set when the desktop has to be told about `frameless`.
+    pub(super) frame_requested: bool,
     /// Restored when going back to the full view.
     full_window: Size<Pixels>,
     themes: Vec<Theme>,
@@ -248,12 +259,16 @@ impl PlayerView {
         cx.observe(&query, |this, _, cx| this.query_changed(cx))
             .detach();
         let view_size = session.as_ref().map_or(ViewSize::Full, |s| s.size);
+        let frameless = session.as_ref().is_some_and(|s| s.frameless);
         let mut view = Self {
             server,
             followers: Vec::new(),
             window: window.window_handle(),
             size: view_size,
-            window_size: ViewSize::Full,
+            window_size: (ViewSize::Full, false),
+            frameless,
+            created_frameless: frameless,
+            frame_requested: false,
             full_window: window.viewport_size(),
             query,
             media: media::connect(window),
@@ -344,19 +359,25 @@ impl PlayerView {
     }
 
     /// Makes the window fit a changed view size.
-    fn resize_window(&mut self, window: &mut Window) {
-        if self.window_size == self.size {
+    fn resize_window(&mut self, window: &mut Window, bar: bool) {
+        if self.window_size == (self.size, bar) {
             return;
         }
-        if self.window_size == ViewSize::Full {
+        let was_full = self.window_size.0 == ViewSize::Full;
+        // A full window keeps its size, with or without the bar.
+        if was_full && self.size == ViewSize::Full {
+            self.window_size.1 = bar;
+            return;
+        }
+        if was_full {
             self.full_window = window.viewport_size();
         }
         window.resize(match self.size {
             ViewSize::Full => self.full_window,
-            ViewSize::Mini => size(px(360.), px(150.)),
+            ViewSize::Mini => size(px(360.), px(if bar { 150. + frame::BAR } else { 150. })),
             ViewSize::Strip => size(px(640.), px(52.)),
         });
-        self.window_size = self.size;
+        self.window_size = (self.size, bar);
     }
 
     pub(super) fn stop(&mut self, cx: &mut Context<Self>) {
@@ -386,6 +407,7 @@ impl PlayerView {
             self.engine.eq(),
             self.playlist.shuffle(),
             self.playlist.repeat,
+            self.frameless,
         );
         if self.saved == Some(key) {
             return;
@@ -400,6 +422,7 @@ impl PlayerView {
             eq: key.5,
             shuffle: key.6,
             repeat: key.7,
+            frameless: key.8,
         };
         if let Err(error) = store::save(path, &session) {
             self.notice = format!("Could not save the playlist: {error}");
@@ -683,7 +706,8 @@ impl Render for PlayerView {
         for (shown, new) in self.levels.iter_mut().zip(levels) {
             *shown = new.max(*shown - FALL);
         }
-        self.resize_window(window);
+        let own_frame = self.own_frame(window);
+        self.resize_window(window, own_frame);
         // Typing goes to the search field while the search is open.
         let field = self.query.focus_handle(cx);
         if self.search.is_some() != field.is_focused(window) {
@@ -745,6 +769,7 @@ impl Render for PlayerView {
             .on_action(cx.listener(|this, _: &Save, _, cx| this.save_playlist(cx)))
             .on_action(cx.listener(|this, _: &ToggleShuffle, _, cx| this.toggle_shuffle(cx)))
             .on_action(cx.listener(|this, _: &CycleRepeat, _, cx| this.cycle_repeat(cx)))
+            .on_action(cx.listener(|this, _: &ToggleFrame, _, cx| this.toggle_frame(cx)))
             .on_action(cx.listener(|this, _: &FindStation, _, cx| this.find_station(cx)))
             .on_action(cx.listener(|this, _: &search::Close, _, cx| {
                 this.search = None;
@@ -767,6 +792,18 @@ impl Render for PlayerView {
             .bg(rgb(theme.background))
             .text_color(rgb(theme.text))
             .when_some(theme.font, |root, font| root.font_family(font))
-            .child(self.layout(display, cx))
+            .flex()
+            .flex_col()
+            // Some views build the controls into their own top line.
+            .when(own_frame && self.wants_title_bar(), |root| {
+                root.child(self.title_bar(cx))
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.layout(display, own_frame, cx)),
+            )
+            .when(own_frame && !cfg!(windows), frame::resize_handles)
     }
 }

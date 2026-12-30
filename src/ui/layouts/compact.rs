@@ -3,11 +3,17 @@
 use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
 
 use super::{Action, Display};
+use crate::ui::frame::drag_handle;
 use crate::ui::theme::Layout;
 use crate::ui::view::PlayerView;
 
 impl PlayerView {
-    pub(super) fn mini(&mut self, display: Display, cx: &mut Context<Self>) -> Div {
+    pub(super) fn mini(
+        &mut self,
+        display: Display,
+        own_frame: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let console = self.theme().layout == Layout::Console;
         let theme = self.theme();
         let (accent, muted) = (theme.accent, theme.muted);
@@ -28,7 +34,14 @@ impl PlayerView {
             .flex()
             .flex_col()
             .justify_between()
-            .child(div().text_lg().truncate().child(title))
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().text_lg().truncate().child(title))
+                    // Otherwise it is in the title bar.
+                    .when(!own_frame, |row| row.child(self.corner_buttons(false, cx))),
+            )
             .child(
                 div()
                     .flex()
@@ -51,19 +64,15 @@ impl PlayerView {
                     .child(self.compact_button("louder", "+", 1, cx, Self::louder)),
             );
 
-        div()
-            .size_full()
-            .flex()
-            .gap_2()
-            .p_2()
-            .when(console, |root| {
-                root.child(self.cap(cx).rounded_l(px(24.)).h_full())
-            })
-            .child(content)
-            .when(!console, |root| root.child(self.cap(cx)))
+        div().size_full().flex().p_2().child(content)
     }
 
-    pub(super) fn strip(&mut self, display: Display, cx: &mut Context<Self>) -> Div {
+    pub(super) fn strip(
+        &mut self,
+        display: Display,
+        own_frame: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let console = self.theme().layout == Layout::Console;
         // Without a title, say what is going on instead.
         let text = if display.title.is_empty() || !display.playing {
@@ -79,14 +88,12 @@ impl PlayerView {
             .items_center()
             .gap_2()
             .px_2()
-            .when(console, |root| {
-                root.child(self.cap(cx).rounded_l(px(18.)).h(px(32.)))
-            })
             .child(self.transport(display.playing, cx))
-            .child(div().flex_1().min_w_0().truncate().child(text))
+            // The title is the handle to move the window by.
+            .child(drag_handle(div().flex_1().min_w_0()).child(div().truncate().child(text)))
             .child(div().text_xs().child(display.time))
             .child(div().w(px(96.)).h(px(28.)).child(self.spectrum_bars(6)))
-            .when(!console, |root| root.child(self.cap(cx)))
+            .child(self.corner_buttons(own_frame, cx))
     }
 
     /// Previous, play or pause, next.
@@ -136,25 +143,6 @@ impl PlayerView {
             Layout::Terminal => button
                 .bg(rgb(theme.panels[2]))
                 .text_color(rgb(theme.on_accent)),
-        }
-    }
-
-    /// The button that switches to the next view size.
-    fn cap(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = self.theme();
-        let cap = self
-            .button("size", "▣", cx, Self::next_size)
-            .flex()
-            .items_end()
-            .justify_end()
-            .text_sm();
-        match theme.layout {
-            Layout::Console => cap
-                .w(px(36.))
-                .px_1()
-                .bg(rgb(theme.panels[0]))
-                .text_color(rgb(theme.on_accent)),
-            Layout::Modern | Layout::Terminal => cap.text_color(rgb(theme.muted)),
         }
     }
 }

@@ -12,6 +12,8 @@ use gpui::{
 };
 use subraum::cli::{self, Invocation};
 use subraum::ipc::{self, Answer, Command, Item, Server};
+use subraum::session::{self, Session};
+use subraum::store;
 
 actions!(subraum, [Quit]);
 
@@ -146,13 +148,20 @@ fn run(items: Vec<Item>, append: bool, server: Option<Server>) {
         .detach();
 
         let bounds = Bounds::centered(None, size(px(460.), px(520.)), cx);
+        let frameless = store::path(session::FILE)
+            .ok()
+            .and_then(|path| store::load::<Session>(&path).ok().flatten())
+            .is_some_and(|session| session.frameless);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
                 title: Some("Subraum".into()),
+                // Removes the title bar on Windows.
+                appears_transparent: frameless,
                 ..Default::default()
             }),
             app_id: Some("subraum".into()),
+            window_decorations: Some(ui::decorations(frameless)),
             ..Default::default()
         };
         let window = cx.open_window(options, |window, cx| {

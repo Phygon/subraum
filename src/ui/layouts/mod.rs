@@ -48,13 +48,18 @@ impl Display {
 pub(super) type Action = fn(&mut PlayerView, &mut Context<PlayerView>);
 
 impl PlayerView {
-    pub(super) fn layout(&mut self, display: Display, cx: &mut Context<Self>) -> Div {
+    pub(super) fn layout(
+        &mut self,
+        display: Display,
+        own_frame: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         match (self.size, self.theme().layout) {
-            (ViewSize::Full, Layout::Modern) => self.modern(display, cx),
-            (ViewSize::Full, Layout::Console) => self.console(display, cx),
-            (ViewSize::Full, Layout::Terminal) => self.terminal(display, cx),
-            (ViewSize::Mini, _) => self.mini(display, cx),
-            (ViewSize::Strip, _) => self.strip(display, cx),
+            (ViewSize::Full, Layout::Modern) => self.modern(display, own_frame, cx),
+            (ViewSize::Full, Layout::Console) => self.console(display, own_frame, cx),
+            (ViewSize::Full, Layout::Terminal) => self.terminal(display, own_frame, cx),
+            (ViewSize::Mini, _) => self.mini(display, own_frame, cx),
+            (ViewSize::Strip, _) => self.strip(display, own_frame, cx),
         }
     }
 

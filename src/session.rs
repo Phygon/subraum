@@ -41,4 +41,7 @@ pub struct Session {
     pub shuffle: bool,
     #[serde(default)]
     pub repeat: Repeat,
+    /// Without the title bar of the system.
+    #[serde(default)]
+    pub frameless: bool,
 }

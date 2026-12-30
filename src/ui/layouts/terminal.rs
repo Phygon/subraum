@@ -3,10 +3,16 @@
 use gpui::{Context, Div, FontWeight, IntoElement, Stateful, div, prelude::*, px, rgb};
 
 use super::{Action, Display};
+use crate::ui::frame::drag_handle;
 use crate::ui::view::PlayerView;
 
 impl PlayerView {
-    pub(super) fn terminal(&mut self, display: Display, cx: &mut Context<Self>) -> Div {
+    pub(super) fn terminal(
+        &mut self,
+        display: Display,
+        own_frame: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let muted = self.theme().muted;
         let list_title = if self.eq_panel.open {
             "Equalizer"
@@ -39,6 +45,30 @@ impl PlayerView {
             });
         let spectrum = div().h(px(68.)).child(self.spectrum_bars(8));
         let list = self.list(cx);
+        // The buttons sit in the top line of the first box, which serves as
+        // title bar without the one of the system.
+        let background = rgb(self.theme().background);
+        let now = self
+            .frame("Subraum", now)
+            .when(own_frame, |top| {
+                top.child(
+                    drag_handle(div())
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        // Stays clear of the buttons.
+                        .right(px(120.))
+                        .h(px(16.)),
+                )
+            })
+            .child(
+                self.corner_buttons(own_frame, cx)
+                    .absolute()
+                    .top_0()
+                    .right(px(10.))
+                    .h(px(16.))
+                    .bg(background),
+            );
 
         div()
             .size_full()
@@ -47,7 +77,7 @@ impl PlayerView {
             .gap_1()
             .p_2()
             .text_xs()
-            .child(self.frame("Subraum", now))
+            .child(now)
             .child(self.frame("Spectrum", spectrum))
             .child(self.frame(list_title, list.h_full()).flex_1().min_h_0())
             .child(self.key_bar(display.playing, cx))

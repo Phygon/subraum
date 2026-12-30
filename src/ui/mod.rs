@@ -1,6 +1,7 @@
 //! The player window.
 
 mod equalizer;
+mod frame;
 mod layouts;
 mod media;
 mod remote;
@@ -10,6 +11,8 @@ mod text_input;
 mod theme;
 mod tooltip;
 mod view;
+
+pub use frame::decorations;
 
 pub use view::{PlayerView, Startup, bind_keys};
 

@@ -6,7 +6,12 @@ use super::{Action, Display};
 use crate::ui::view::PlayerView;
 
 impl PlayerView {
-    pub(super) fn modern(&mut self, display: Display, cx: &mut Context<Self>) -> Div {
+    pub(super) fn modern(
+        &mut self,
+        display: Display,
+        own_frame: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let theme = self.theme().clone();
         div()
             .size_full()
@@ -21,7 +26,11 @@ impl PlayerView {
                     .text_xs()
                     .text_color(rgb(theme.accent))
                     .child(div().truncate().child(display.headline))
-                    .child(display.time),
+                    .gap_2()
+                    .child(div().flex_1())
+                    .child(display.time)
+                    // Otherwise it is in the title bar.
+                    .when(!own_frame, |row| row.child(self.corner_buttons(false, cx))),
             )
             .child(div().text_lg().truncate().child(display.title))
             .child(div().h_24().child(self.spectrum_bars(16)))
@@ -66,10 +75,6 @@ impl PlayerView {
                     )
                     .child(
                         self.flat("radio", "Radio", cx, Self::find_station)
-                            .text_color(rgb(theme.text)),
-                    )
-                    .child(
-                        self.flat("size", "Mini", cx, Self::next_size)
                             .text_color(rgb(theme.text)),
                     )
                     .child(
