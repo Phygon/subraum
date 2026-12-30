@@ -59,7 +59,7 @@ Playing needs a Vulkan capable graphics driver.
 - **Web radio** with a station search on
   [radio-browser.info](https://www.radio-browser.info/), favourites, and
   reconnect after network loss.
-- **Recording** of web radio (MP3 and AAC, also from HLS) as it is received,
+- **Recording** of web radio (MP3, AAC, Opus, Vorbis, also from HLS) as it is received,
   one file per title in `~/Music/Subraum/<station>/`. Cuts follow the title
   information of the station and may be off by a few seconds.
 - **Gapless** playback of files.

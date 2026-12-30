@@ -4,6 +4,7 @@ mod aac;
 mod buffered;
 pub mod eq;
 mod hls;
+mod ogg;
 mod opus;
 mod queued;
 mod record;

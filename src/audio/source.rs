@@ -87,10 +87,11 @@ fn open_stream(
             .content_type()
             .as_ref()
             .is_some_and(|t| aac::handles(&t.r#type, &t.subtype));
-        let is_mp3 = stream
-            .content_type()
-            .as_ref()
-            .is_some_and(|t| t.subtype.eq_ignore_ascii_case("mpeg"));
+        let kind = match stream.content_type() {
+            Some(t) if t.subtype.eq_ignore_ascii_case("mpeg") => Kind::Mp3,
+            Some(t) if t.subtype.to_ascii_lowercase().contains("ogg") => Kind::Ogg,
+            _ => Kind::Other,
+        };
         // Buffer about three seconds before starting.
         let prefetch = u64::from(headers.bitrate().unwrap_or(128)) * 1000 / 8 * 3;
         let reader = StreamDownload::from_stream(
@@ -107,10 +108,10 @@ fn open_stream(
         )
         .await
         .map_err(|error| error.to_string())?;
-        Ok::<_, Box<dyn Error + Send + Sync>>(Connection::Direct(reader, headers, is_aac, is_mp3))
+        Ok::<_, Box<dyn Error + Send + Sync>>(Connection::Direct(reader, headers, is_aac, kind))
     })?;
-    let (reader, headers, is_aac, is_mp3) = match opened {
-        Connection::Direct(reader, headers, is_aac, is_mp3) => (reader, headers, is_aac, is_mp3),
+    let (reader, headers, is_aac, kind) = match opened {
+        Connection::Direct(reader, headers, is_aac, kind) => (reader, headers, is_aac, kind),
         Connection::Hls(client, address) => {
             let source = runtime.block_on(open_hls(client, &address, name, generation, shared))?;
             drop(guard);
@@ -121,11 +122,12 @@ fn open_stream(
     let station = headers.name().unwrap_or(url).to_owned();
     update(&shared, generation, |s| s.status.station = station);
 
-    let format = if is_aac {
-        Some("aac")
-    } else {
-        // Ogg and FLAC files need headers of their own, left for later.
-        is_mp3.then_some("mp3")
+    let format = match kind {
+        _ if is_aac => Some("aac"),
+        Kind::Mp3 => Some("mp3"),
+        Kind::Ogg => Some("ogg"),
+        // FLAC and the like need headers of their own.
+        Kind::Other => None,
     };
     update(&shared, generation, |s| s.format = format);
     let set_title = move |shared: &Mutex<Shared>, title: String| {
@@ -158,13 +160,21 @@ fn open_stream(
     Ok((source, Some(runtime)))
 }
 
+/// The format of a stream, as far as recording it depends on it.
+#[derive(Clone, Copy)]
+enum Kind {
+    Mp3,
+    Ogg,
+    Other,
+}
+
 #[allow(clippy::large_enum_variant)] // Short-lived.
 enum Connection {
     Direct(
         StreamDownload<BoundedStorageProvider<MemoryStorageProvider>>,
         IcyHeaders,
         bool,
-        bool,
+        Kind,
     ),
     Hls(Client, String),
 }

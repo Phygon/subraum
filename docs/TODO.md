@@ -40,9 +40,9 @@
 - [x] Remember playlist and volume
 - [x] HLS radio: raw AAC/MP3 and MPEG-TS segments, ID3 titles (no fMP4, no
   encryption)
-- [x] Record web radio (MP3 and AAC, also HLS): Shift+R, button,
+- [x] Record web radio (also HLS): Shift+R, button,
   "record [on|off]", one file per title
-- [ ] Record Ogg and Opus streams
+- [x] Record Ogg and Opus streams
 - [x] Search within the playlist (J)
 - [x] Gapless playback
 - [x] Theme list to pick from (theme button, Ctrl+T)

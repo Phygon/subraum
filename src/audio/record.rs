@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::Shared;
+use super::ogg::{self, Event, Splitter};
 
 /// Where recordings are kept, one folder per station.
 pub fn default_folder() -> Option<PathBuf> {
@@ -79,6 +80,11 @@ pub(super) struct Tee<R> {
     seen: u64,
     /// The open file and the title it belongs to.
     file: Option<(File, String)>,
+    /// Set for Ogg streams, which are cut at page boundaries.
+    ogg: Option<Splitter>,
+    /// Where in the Ogg stream the file begins, and its number of pages.
+    begin: i64,
+    pages: u32,
 }
 
 impl<R> Tee<R> {
@@ -96,25 +102,81 @@ impl<R> Tee<R> {
             position: 0,
             seen: 0,
             file: None,
+            ogg: (extension == "ogg").then(Splitter::default),
+            begin: 0,
+            pages: 0,
         }
     }
 
+    /// Where to record to, the station and the title, while recording is on.
+    fn target(&self) -> Option<(PathBuf, String, String)> {
+        let shared = self.shared.lock().unwrap();
+        let folder = shared.record.as_ref()?;
+        (shared.generation == self.generation).then(|| {
+            (
+                folder.clone(),
+                shared.status.station.clone(),
+                shared.status.title.clone(),
+            )
+        })
+    }
+
     fn record(&mut self, data: &[u8]) {
-        let (folder, station, title) = {
-            let shared = self.shared.lock().unwrap();
-            match &shared.record {
-                Some(folder) if shared.generation == self.generation => (
-                    folder.clone(),
-                    shared.status.station.clone(),
-                    shared.status.title.clone(),
-                ),
-                _ => {
-                    self.file = None;
-                    return;
-                }
+        let target = self.target();
+        if target.is_none() {
+            self.file = None;
+        }
+        let result = match self.ogg.take() {
+            // Always fed, the headers pass before recording is switched on.
+            Some(mut splitter) => {
+                let mut result = Ok(());
+                splitter.push(data, |event, comments| match (event, &target) {
+                    (Event::NewStream, _) => self.file = None,
+                    (
+                        Event::Audio {
+                            headers,
+                            header_pages,
+                            page,
+                            start,
+                        },
+                        Some((folder, station, title)),
+                    ) => {
+                        if result.is_ok() {
+                            let title = comments.title().unwrap_or_else(|| title.clone());
+                            // All pages of a stream go into one file.
+                            let mut first = [].as_slice();
+                            if self.file.is_none() {
+                                first = headers;
+                                self.begin = start;
+                                self.pages = header_pages;
+                            }
+                            let page = ogg::rebased(page, self.begin, self.pages);
+                            self.pages += 1;
+                            result = self
+                                .open(folder, station, &title, comments.extension())
+                                .and_then(|file| {
+                                    file.write_all(first)?;
+                                    file.write_all(&page)
+                                });
+                        }
+                    }
+                    (Event::Audio { .. }, None) => {}
+                });
+                self.ogg = Some(splitter);
+                result
             }
+            None => match &target {
+                Some((folder, station, title)) => {
+                    if self.file.as_ref().is_some_and(|(_, of)| of != title) {
+                        self.file = None;
+                    }
+                    self.open(folder, station, title, self.extension)
+                        .and_then(|file| file.write_all(data))
+                }
+                None => Ok(()),
+            },
         };
-        if let Err(error) = self.write(&folder, &station, title, data) {
+        if let Err(error) = result {
             self.file = None;
             let mut shared = self.shared.lock().unwrap();
             if shared.generation == self.generation {
@@ -124,26 +186,26 @@ impl<R> Tee<R> {
         }
     }
 
-    fn write(
+    /// The file being recorded, a new one for `title` if there is none.
+    fn open(
         &mut self,
         folder: &Path,
         station: &str,
-        title: String,
-        data: &[u8],
-    ) -> io::Result<()> {
-        if self.file.as_ref().is_none_or(|(_, of)| *of != title) {
-            let mut name = file_name(&title);
-            if name.is_empty() {
-                name = chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string();
+        title: &str,
+        extension: &str,
+    ) -> io::Result<&mut File> {
+        let file = match self.file.take() {
+            Some(open) => open,
+            None => {
+                let mut name = file_name(title);
+                if name.is_empty() {
+                    name = chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string();
+                }
+                let station = folder.join(station_folder(station));
+                (create(&station, &name, extension)?, title.to_owned())
             }
-            let station = folder.join(station_folder(station));
-            let file = create(&station, &name, self.extension)?;
-            self.file = Some((file, title));
-        }
-        match &mut self.file {
-            Some((file, _)) => file.write_all(data),
-            None => Ok(()),
-        }
+        };
+        Ok(&mut self.file.insert(file).0)
     }
 }
 
@@ -183,6 +245,34 @@ mod tests {
             "a.example_80"
         );
         assert!(file_name(&"ä".repeat(300)).len() <= 180);
+    }
+
+    #[test]
+    fn begins_ogg_files_with_the_headers() {
+        use super::super::ogg::tests::make_page;
+
+        let root = std::env::temp_dir().join(format!("subraum-ogg-{}", std::process::id()));
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let head = make_page(2, 0, b"OpusHead");
+        let audio = make_page(0, 960, b"audio");
+        let mut stream = head.clone();
+        stream.extend(&audio);
+        stream.extend(&audio);
+        let mut tee = Tee::new(Cursor::new(stream), "ogg", shared.clone(), 0);
+        // Recording is switched on after the headers have passed.
+        tee.read_exact(&mut vec![0; head.len() + audio.len()])
+            .unwrap();
+        {
+            let mut shared = shared.lock().unwrap();
+            shared.record = Some(root.clone());
+            shared.status.title = "Late".into();
+        }
+        tee.read_exact(&mut vec![0; audio.len()]).unwrap();
+        let written = fs::read(root.join("Radio/Late.opus")).unwrap();
+        // The page is counted from the start of the file.
+        let audio = ogg::rebased(&audio, 960, 1);
+        assert_eq!(written, [head, audio].concat());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
