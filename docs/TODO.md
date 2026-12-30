@@ -43,3 +43,6 @@
 - [ ] Record web radio (Shift+R, button, "record [on|off]"): write the stream
   unchanged to ~/Music/Subraum/<station>/, one file per title; MP3 and AAC
   first, Ogg and Opus later
+- [ ] Search within the playlist
+- [ ] Gapless playback
+- [ ] Theme list to pick from, instead of only stepping through
