@@ -104,7 +104,7 @@ The mini player and the strip:
 
 On Windows, PowerShell and cmd do not wait for the program, so answers may
 appear after the next prompt; pipe them (`subraum status | Out-String`) to
-avoid that.
+avoid that. From WSL, pipe them too (`subraum.exe status | cat`).
 
 ```
 subraum [FILE|FOLDER|URL]...   replace the playlist and play
