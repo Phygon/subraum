@@ -156,41 +156,34 @@ impl PlayerView {
             )
     }
 
-    /// Playback and volume on the first line, everything else on the second.
+    /// All keys over the full width, wrapping as needed.
     fn key_bar(&self, playing: bool, cx: &mut Context<Self>) -> Div {
-        let row = || div().flex().gap_2();
-        let playback = row()
-            .child(self.key(
-                "play",
-                "Spc",
-                if playing { "Pause" } else { "Play " },
-                cx,
-                Self::play_pause,
-            ))
-            .child(self.key("stop", "s", "Stop", cx, Self::stop))
-            .child(self.key("prev", "p", "Prev", cx, Self::previous))
-            .child(self.key("next", "n", "Next", cx, Self::next))
-            .child(div().flex_1())
+        let volume = div()
+            .flex()
+            .gap_2()
             .child(self.key("quieter", "-", "", cx, Self::quieter))
             .child(div().child(format!("{}%", self.engine.volume())))
             .child(self.key("louder", "+", "", cx, Self::louder));
-        let functions = row()
+        let toggle = if playing { "Pause" } else { "Play " };
+        div()
+            .flex()
+            .flex_wrap()
+            .justify_between()
+            .gap_x_2()
+            .gap_y_1()
+            .child(self.key("play", "Spc", toggle, cx, Self::play_pause))
+            .child(self.key("stop", "s", "Stop", cx, Self::stop))
+            .child(self.key("prev", "p", "Prev", cx, Self::previous))
+            .child(self.key("next", "n", "Next", cx, Self::next))
             .child(self.key("open", "^O", "Open", cx, Self::open))
+            .child(self.key("save", "^S", "Save", cx, Self::save_playlist))
             .child(self.key("radio", "/", "Radio", cx, Self::find_station))
             .child(self.key("eq", "e", "EQ", cx, Self::toggle_equalizer))
             .child(self.key("size", "m", "Mini", cx, Self::next_size))
-            .child(self.key("theme", "t", "Theme", cx, Self::next_theme));
-        let modes = row()
+            .child(self.key("theme", "t", "Theme", cx, Self::next_theme))
             .child(self.key("shuffle", "z", "Shuffle", cx, Self::toggle_shuffle))
             .child(self.key("repeat", "r", "Repeat", cx, Self::cycle_repeat))
-            .child(self.key("save", "^S", "Save", cx, Self::save_playlist));
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(playback)
-            .child(functions)
-            .child(modes)
+            .child(volume)
     }
 
     /// The key that triggers an action, followed by its name.
