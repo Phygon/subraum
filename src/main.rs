@@ -18,6 +18,8 @@ use subraum::store;
 actions!(subraum, [Quit]);
 
 fn main() -> ExitCode {
+    #[cfg(windows)]
+    attach_console();
     let args: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
@@ -41,6 +43,16 @@ fn main() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// A release build has no console of its own. Borrows that of the caller, so
+/// that answers to commands can be read there.
+#[cfg(windows)]
+fn attach_console() {
+    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+    // Fails without a parent console, then there is nobody to read anyway.
+    // SAFETY: takes no pointers.
+    unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
 }
 
 /// Hands a command to the running instance and prints the answer.

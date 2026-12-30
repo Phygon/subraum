@@ -19,7 +19,8 @@
   scripts/install.sh and check menu, icon and opening files)
 - [x] Windows build (CI; cross-compiling with cargo-xwin would need the .cso
   shaders from a Windows build)
-- [ ] Single instance on Windows (named pipe), only Unix so far
+- [ ] Single instance on Windows (named pipe; built, try the commands of the
+  .exe on Windows)
 - [x] Playlist files: open .m3u, .m3u8 and .pls (command line, drop, "Open
   with", --add)
 - [x] Station links: play the stream inside a .pls or .m3u URL

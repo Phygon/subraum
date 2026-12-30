@@ -2,7 +2,7 @@
 //! local socket. Each connection carries one command and its reply, as JSON
 //! lines. Following the status keeps it open for one reply per change.
 //!
-//! Only implemented for Unix. Elsewhere every call starts its own player.
+//! The socket is a Unix socket, or a named pipe on Windows.
 
 use std::io;
 use std::path::PathBuf;
@@ -110,24 +110,20 @@ pub struct Request {
     pub reply: Sender<Reply>,
 }
 
-#[cfg(unix)]
-pub use unix::{Server, claim, follow, send};
+pub use local::{Server, claim, follow, send};
 
-#[cfg(unix)]
-mod unix {
+mod local {
     use std::fs::{self, File, TryLockError};
     use std::io::{BufRead, BufReader, Read, Write};
-    use std::os::unix::fs::PermissionsExt;
-    use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::Path;
     use std::sync::mpsc::channel;
     use std::thread;
     use std::time::{Duration, Instant};
 
+    use super::platform::{self, Stream};
     use super::*;
     use crate::store;
 
-    const SOCKET: &str = "subraum.sock";
     const LOCK: &str = "subraum.lock";
     const TIMEOUT: Duration = Duration::from_secs(5);
     /// Enough for thousands of paths.
@@ -135,9 +131,10 @@ mod unix {
 
     /// The listening side, held by the one running instance.
     pub struct Server {
+        /// Closed before the lock is given up.
+        _listener: platform::Listener,
         /// Locked for as long as this instance lives.
         _lock: File,
-        socket: PathBuf,
         requests: Receiver<Request>,
     }
 
@@ -145,12 +142,6 @@ mod unix {
         /// The commands received since the last call.
         pub fn requests(&self) -> Vec<Request> {
             self.requests.try_iter().collect()
-        }
-    }
-
-    impl Drop for Server {
-        fn drop(&mut self) {
-            fs::remove_file(&self.socket).ok();
         }
     }
 
@@ -168,43 +159,37 @@ mod unix {
 
     fn claim_in(dir: &Path) -> io::Result<Option<Server>> {
         fs::create_dir_all(dir)?;
-        let lock = File::create(dir.join(LOCK))?;
+        let lock = File::options()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(dir.join(LOCK))?;
         match lock.try_lock() {
             Ok(()) => {}
             Err(TryLockError::WouldBlock) => return Ok(None),
             Err(TryLockError::Error(error)) => return Err(error),
         }
-        // Holding the lock, a socket that is still there is a leftover.
-        let socket = dir.join(SOCKET);
-        match fs::remove_file(&socket) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        }
-        let listener = UnixListener::bind(&socket)?;
-        fs::set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
         let (sender, requests) = channel();
-        thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                let sender = sender.clone();
-                thread::spawn(move || {
-                    if let Err(error) = serve(stream, &sender) {
-                        eprintln!("Failed to answer a command: {error}");
-                    }
-                });
-            }
-        });
+        let listener = platform::listen(dir, move |stream| {
+            let sender = sender.clone();
+            thread::spawn(move || {
+                if let Err(error) = serve(stream, &sender) {
+                    eprintln!("Failed to answer a command: {error}");
+                }
+            });
+        })?;
         Ok(Some(Server {
+            _listener: listener,
             _lock: lock,
-            socket,
             requests,
         }))
     }
 
-    fn serve(mut stream: UnixStream, requests: &Sender<Request>) -> io::Result<()> {
+    fn serve(mut stream: Stream, requests: &Sender<Request>) -> io::Result<()> {
         stream.set_read_timeout(Some(TIMEOUT))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
         let mut line = String::new();
-        BufReader::new((&stream).take(MAX_REQUEST)).read_line(&mut line)?;
+        BufReader::new((&mut stream).take(MAX_REQUEST)).read_line(&mut line)?;
         let command: Command = match serde_json::from_str(&line) {
             Ok(command) => command,
             Err(error) => {
@@ -229,9 +214,11 @@ mod unix {
         Ok(())
     }
 
-    fn write(stream: &mut UnixStream, reply: &Reply) -> io::Result<()> {
-        serde_json::to_writer(&mut *stream, reply)?;
-        stream.write_all(b"\n")
+    fn write(stream: &mut Stream, reply: &Reply) -> io::Result<()> {
+        // In one piece, a pipe would otherwise send many small ones.
+        let mut line = serde_json::to_vec(reply)?;
+        line.push(b'\n');
+        stream.write_all(&line)
     }
 
     /// Sends a command to the running instance, `None` if there is none.
@@ -255,11 +242,11 @@ mod unix {
     }
 
     fn follow_in(dir: &Path, mut each: impl FnMut(Reply) -> bool) -> io::Result<bool> {
-        let Some(answers) = connect(dir, &Command::Status { follow: true })? else {
+        let Some(mut answers) = connect(dir, &Command::Status { follow: true })? else {
             return Ok(false);
         };
         // Nothing may happen for a long time.
-        answers.get_ref().set_read_timeout(None)?;
+        answers.get_mut().set_read_timeout(None)?;
         for line in answers.lines() {
             if !each(serde_json::from_str(&line?)?) {
                 break;
@@ -269,7 +256,7 @@ mod unix {
     }
 
     /// Sends a command and returns where the replies arrive.
-    fn connect(dir: &Path, command: &Command) -> io::Result<Option<BufReader<UnixStream>>> {
+    fn connect(dir: &Path, command: &Command) -> io::Result<Option<BufReader<Stream>>> {
         let Ok(lock) = File::open(dir.join(LOCK)) else {
             return Ok(None);
         };
@@ -279,7 +266,7 @@ mod unix {
         // The instance may still be starting and not listening yet.
         let deadline = Instant::now() + TIMEOUT;
         let mut stream = loop {
-            match UnixStream::connect(dir.join(SOCKET)) {
+            match platform::connect(dir) {
                 Ok(stream) => break stream,
                 Err(error) if Instant::now() > deadline => return Err(error),
                 Err(_) => thread::sleep(Duration::from_millis(50)),
@@ -287,8 +274,9 @@ mod unix {
         };
         stream.set_read_timeout(Some(TIMEOUT * 2))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
-        serde_json::to_writer(&mut stream, command)?;
-        stream.write_all(b"\n")?;
+        let mut line = serde_json::to_vec(command)?;
+        line.push(b'\n');
+        stream.write_all(&line)?;
         Ok(Some(BufReader::new(stream)))
     }
 
@@ -348,30 +336,226 @@ mod unix {
     }
 }
 
-#[cfg(not(unix))]
-pub use other::{Server, claim, follow, send};
+#[cfg(unix)]
+mod platform {
+    use std::fs;
+    use std::io;
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::{Path, PathBuf};
+    use std::thread;
 
-#[cfg(not(unix))]
-mod other {
-    use super::*;
+    const SOCKET: &str = "subraum.sock";
 
-    pub struct Server;
+    pub type Stream = UnixStream;
 
-    impl Server {
-        pub fn requests(&self) -> Vec<Request> {
-            Vec::new()
+    /// Removes the socket when the instance ends.
+    pub struct Listener(PathBuf);
+
+    impl Drop for Listener {
+        fn drop(&mut self) {
+            fs::remove_file(&self.0).ok();
         }
     }
 
-    pub fn claim() -> io::Result<Option<Server>> {
-        Ok(Some(Server))
+    /// Only for the holder of the lock: a socket that is still there is a
+    /// leftover.
+    pub fn listen(dir: &Path, serve: impl Fn(Stream) + Send + 'static) -> io::Result<Listener> {
+        let socket = dir.join(SOCKET);
+        match fs::remove_file(&socket) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        let listener = UnixListener::bind(&socket)?;
+        fs::set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
+        thread::spawn(move || listener.incoming().flatten().for_each(serve));
+        Ok(Listener(socket))
     }
 
-    pub fn send(_: &Command) -> io::Result<Option<Reply>> {
-        Ok(None)
+    pub fn connect(dir: &Path) -> io::Result<Stream> {
+        UnixStream::connect(dir.join(SOCKET))
+    }
+}
+
+/// Named pipes through tokio, made to look like blocking sockets.
+#[cfg(windows)]
+mod platform {
+    use std::io::{self, Read, Write};
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::windows::named_pipe::{
+        ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions,
+    };
+    use tokio::runtime::{Builder, Handle, Runtime};
+
+    /// Large enough that replies do not wait for the reader.
+    const BUFFER: u32 = 64 * 1024;
+
+    enum Pipe {
+        Server(NamedPipeServer),
+        Client(NamedPipeClient),
     }
 
-    pub fn follow(_: impl FnMut(Reply) -> bool) -> io::Result<bool> {
-        Ok(false)
+    pub struct Stream {
+        pipe: Pipe,
+        runtime: Handle,
+        /// Keeps the runtime of a client alive, the pipe needs it.
+        _owned: Option<Arc<Runtime>>,
+        read_timeout: Option<Duration>,
+        write_timeout: Option<Duration>,
+    }
+
+    /// Closes the pipe when the instance ends.
+    pub struct Listener(#[allow(dead_code)] Runtime);
+
+    /// The directory is the user's own, so the name is one per user.
+    fn name(dir: &Path) -> String {
+        let dir: String = dir
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '-' })
+            .collect();
+        format!(r"\\.\pipe\subraum-{}", dir.trim_matches('-'))
+    }
+
+    fn runtime() -> io::Result<Runtime> {
+        Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+    }
+
+    fn create(name: &str) -> io::Result<NamedPipeServer> {
+        ServerOptions::new()
+            .reject_remote_clients(true)
+            .in_buffer_size(BUFFER)
+            .out_buffer_size(BUFFER)
+            .create(name)
+    }
+
+    pub fn listen(dir: &Path, serve: impl Fn(Stream) + Send + 'static) -> io::Result<Listener> {
+        let name = name(dir);
+        let runtime = runtime()?;
+        let mut waiting = {
+            let _guard = runtime.enter();
+            create(&name)?
+        };
+        let handle = runtime.handle().clone();
+        runtime.spawn(async move {
+            loop {
+                let connected = waiting.connect().await;
+                // The next caller needs an instance of its own.
+                let next = match create(&name) {
+                    Ok(next) => next,
+                    Err(error) => {
+                        eprintln!("Commands cannot be received any more: {error}");
+                        return;
+                    }
+                };
+                let pipe = std::mem::replace(&mut waiting, next);
+                if connected.is_ok() {
+                    serve(Stream::new(Pipe::Server(pipe), handle.clone(), None));
+                }
+            }
+        });
+        Ok(Listener(runtime))
+    }
+
+    pub fn connect(dir: &Path) -> io::Result<Stream> {
+        let runtime = Arc::new(runtime()?);
+        let pipe = {
+            let _guard = runtime.enter();
+            ClientOptions::new().open(name(dir))?
+        };
+        let handle = runtime.handle().clone();
+        Ok(Stream::new(Pipe::Client(pipe), handle, Some(runtime)))
+    }
+
+    async fn limited<T>(
+        timeout: Option<Duration>,
+        work: impl Future<Output = io::Result<T>>,
+    ) -> io::Result<T> {
+        match timeout {
+            None => work.await,
+            Some(timeout) => tokio::time::timeout(timeout, work)
+                .await
+                .unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into())),
+        }
+    }
+
+    impl Stream {
+        fn new(pipe: Pipe, runtime: Handle, owned: Option<Arc<Runtime>>) -> Self {
+            Self {
+                pipe,
+                runtime,
+                _owned: owned,
+                read_timeout: None,
+                write_timeout: None,
+            }
+        }
+
+        pub fn set_read_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
+            self.read_timeout = timeout;
+            Ok(())
+        }
+
+        pub fn set_write_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
+            self.write_timeout = timeout;
+            Ok(())
+        }
+    }
+
+    impl Read for Stream {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            let timeout = self.read_timeout;
+            let pipe = &mut self.pipe;
+            let read = self.runtime.block_on(async {
+                limited(timeout, async {
+                    match pipe {
+                        Pipe::Server(pipe) => pipe.read(buffer).await,
+                        Pipe::Client(pipe) => pipe.read(buffer).await,
+                    }
+                })
+                .await
+            });
+            match read {
+                // The other side has closed, which ends the stream.
+                Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(0),
+                read => read,
+            }
+        }
+    }
+
+    impl Write for Stream {
+        /// Returns once the data is in the pipe, so that closing it right
+        /// after cannot cut it off.
+        fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+            let timeout = self.write_timeout;
+            let pipe = &mut self.pipe;
+            self.runtime.block_on(async {
+                limited(timeout, async {
+                    match pipe {
+                        Pipe::Server(pipe) => {
+                            let written = pipe.write(data).await?;
+                            pipe.writable().await?;
+                            Ok(written)
+                        }
+                        Pipe::Client(pipe) => {
+                            let written = pipe.write(data).await?;
+                            pipe.writable().await?;
+                            Ok(written)
+                        }
+                    }
+                })
+                .await
+            })
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 }

@@ -20,9 +20,7 @@ Download the Windows zip from the
 anywhere and run `subraum.exe`. There is no installer, and the program is not
 signed, so Windows may warn before the first start.
 
-Windows support is new: the running player cannot be controlled from the
-command line yet, and every start opens another window. Files, folders and
-URLs can be passed as arguments.
+Windows support is new. The command line works as on Linux, see below.
 
 ### Linux
 
@@ -68,7 +66,7 @@ Playing needs a Vulkan capable graphics driver.
 - **Without title bar** (`f`), if the desktop allows it: a slim bar of its own
   moves, minimizes and closes the window. On Windows from the next start.
 - **Media keys** and desktop media controls (MPRIS).
-- **Command line control** of the running player (Linux).
+- **Command line control** of the running player.
 
 The mini player and the strip:
 
@@ -97,7 +95,9 @@ The mini player and the strip:
 
 ## Command line
 
-Controlling a running player works on Linux only so far.
+On Windows, PowerShell and cmd do not wait for the program, so answers may
+appear after the next prompt; pipe them (`subraum status | Out-String`) to
+avoid that.
 
 ```
 subraum [FILE|FOLDER|URL]...   replace the playlist and play

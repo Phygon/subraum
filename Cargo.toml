@@ -25,6 +25,8 @@ toml = "1.2.3"
 unicode-segmentation = "1"
 
 [target.'cfg(windows)'.dependencies]
+tokio = { version = "1", features = ["io-util", "net", "time"] }
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 raw-window-handle = "0.6"
 
 # Decoding and FFT are too slow for real-time audio without optimisation.
