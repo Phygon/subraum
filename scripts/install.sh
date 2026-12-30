@@ -4,6 +4,26 @@
 # PREFIX changes the target directory (default: ~/.local).
 set -eu
 
+usage="Usage: install.sh [--uninstall | --help]
+
+Installs Subraum to ~/.local, or the directory in PREFIX.
+
+  --uninstall  remove it again, settings are kept
+  -h, --help   show this help"
+
+# Checked first, a typo must not start a build or an installation.
+case "$#:${1:-}" in
+0: | 1:--uninstall) ;;
+1:-h | 1:--help)
+    echo "$usage"
+    exit 0
+    ;;
+*)
+    printf 'install.sh: invalid arguments: %s\n\n%s\n' "$*" "$usage" >&2
+    exit 2
+    ;;
+esac
+
 cd "$(dirname "$0")/.."
 prefix=${PREFIX:-$HOME/.local}
 data=$prefix/share
