@@ -38,8 +38,8 @@
 - [x] Seek bar for files
 - [x] Show artist and title from file tags
 - [x] Remember playlist and volume
-- [ ] HLS radio (before recording): m3u8-rs for playlists, mpeg2ts for
-  segments, ID3 titles; raw AAC/MP3 and TS first, no fMP4 or encryption
+- [x] HLS radio: raw AAC/MP3 and MPEG-TS segments, ID3 titles (no fMP4, no
+  encryption)
 - [ ] Record web radio (Shift+R, button, "record [on|off]"): write the stream
   unchanged to ~/Music/Subraum/<station>/, one file per title; MP3 and AAC
   first, Ogg and Opus later

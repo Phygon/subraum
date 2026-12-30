@@ -6,7 +6,7 @@ written in Rust with [GPUI](https://www.gpui.rs/).
 | | Formats |
 |---|---|
 | **Audio** | MP3, AAC (M4A/MP4 and ADTS; HE-AAC in streams), FLAC, Ogg Vorbis, Opus, WAV |
-| **Streams** | HTTP(S) web radio with song titles; HLS is not supported |
+| **Streams** | HTTP(S) web radio with song titles, including HLS with MP3 or AAC (not fMP4 or encrypted) |
 | **Playlists** | read M3U, M3U8 and PLS (also as station links); write M3U/M3U8 |
 
 ![Eight of the themes](docs/screenshots/themes.png)

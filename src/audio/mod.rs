@@ -3,6 +3,7 @@
 mod aac;
 mod buffered;
 pub mod eq;
+mod hls;
 mod opus;
 mod source;
 pub mod spectrum;

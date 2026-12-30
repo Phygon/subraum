@@ -9,8 +9,10 @@ use std::time::Duration;
 
 use icy_metadata::{IcyHeaders, IcyMetadataReader, RequestIcyMetadata};
 use rodio::{Decoder, Source};
+use stream_download::async_read::AsyncReadStream;
 use stream_download::http::HttpStream;
 use stream_download::http::reqwest::Client;
+use stream_download::source::ContentLength;
 use stream_download::storage::bounded::BoundedStorageProvider;
 use stream_download::storage::memory::MemoryStorageProvider;
 use stream_download::{Settings, StreamDownload};
@@ -18,6 +20,7 @@ use tokio::runtime::Runtime;
 
 use super::Shared;
 use super::aac::{self, AdtsSource};
+use super::hls;
 use super::opus::{self, OpusSource};
 use crate::playlist::Track;
 use crate::playlist_file;
@@ -40,12 +43,13 @@ pub(super) fn open(
             };
             Ok((source, None))
         }
-        Track::Stream { url, .. } => open_stream(url, generation, shared.clone()),
+        Track::Stream { url, name } => open_stream(url, name, generation, shared.clone()),
     }
 }
 
 fn open_stream(
     url: &str,
+    name: &str,
     generation: u64,
     shared: Arc<Mutex<Shared>>,
 ) -> Result<Opened, Box<dyn Error + Send + Sync>> {
@@ -56,7 +60,7 @@ fn open_stream(
         .build()?;
     let guard = runtime.enter();
 
-    let (reader, headers, is_aac) = runtime.block_on(async {
+    let opened = runtime.block_on(async {
         let client = Client::builder()
             .request_icy_metadata()
             .connect_timeout(Duration::from_secs(10))
@@ -66,7 +70,17 @@ fn open_stream(
         } else {
             url.to_owned()
         };
-        let stream = HttpStream::new(client, address.parse()?).await?;
+        if is_hls_address(&address) {
+            return Ok(Connection::Hls(client, address));
+        }
+        let stream = HttpStream::new(client.clone(), address.parse()?).await?;
+        if stream
+            .content_type()
+            .as_ref()
+            .is_some_and(|t| t.subtype.to_ascii_lowercase().contains("mpegurl"))
+        {
+            return Ok(Connection::Hls(client, address));
+        }
         let headers = IcyHeaders::parse_from_headers(stream.headers());
         let is_aac = stream
             .content_type()
@@ -88,8 +102,16 @@ fn open_stream(
         )
         .await
         .map_err(|error| error.to_string())?;
-        Ok::<_, Box<dyn Error + Send + Sync>>((reader, headers, is_aac))
+        Ok::<_, Box<dyn Error + Send + Sync>>(Connection::Direct(reader, headers, is_aac))
     })?;
+    let (reader, headers, is_aac) = match opened {
+        Connection::Direct(reader, headers, is_aac) => (reader, headers, is_aac),
+        Connection::Hls(client, address) => {
+            let source = runtime.block_on(open_hls(client, &address, name, generation, shared))?;
+            drop(guard);
+            return Ok((source, Some(runtime)));
+        }
+    };
 
     let station = headers.name().unwrap_or(url).to_owned();
     update(&shared, generation, |s| s.status.station = station);
@@ -121,6 +143,56 @@ fn open_stream(
     Ok((source, Some(runtime)))
 }
 
+#[allow(clippy::large_enum_variant)] // Short-lived.
+enum Connection {
+    Direct(
+        StreamDownload<BoundedStorageProvider<MemoryStorageProvider>>,
+        IcyHeaders,
+        bool,
+    ),
+    Hls(Client, String),
+}
+
+fn is_hls_address(url: &str) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    path.to_ascii_lowercase().ends_with(".m3u8")
+}
+
+async fn open_hls(
+    client: Client,
+    url: &str,
+    name: &str,
+    generation: u64,
+    shared: Arc<Mutex<Shared>>,
+) -> Result<Box<dyn Source + Send>, Box<dyn Error + Send + Sync>> {
+    // HLS servers do not announce a name.
+    let station = name.to_owned();
+    update(&shared, generation, |s| s.status.station = station);
+    let titles = shared.clone();
+    let (codec, audio) = hls::open(client, url, move |title| {
+        update(&titles, generation, |s| s.status.title = title);
+    })
+    .await?;
+    let reader = StreamDownload::from_stream(
+        AsyncReadStream::new(audio, ContentLength::Unknown),
+        // Small, so that titles do not run far ahead of the sound.
+        BoundedStorageProvider::new(
+            MemoryStorageProvider,
+            NonZeroUsize::new(128 * 1024).unwrap(),
+        ),
+        Settings::default().prefetch_bytes(32 * 1024),
+    )
+    .await
+    .map_err(|error| error.to_string())?;
+    // The decoders block, which is not allowed on a runtime thread.
+    tokio::task::block_in_place(|| {
+        Ok(match codec {
+            hls::Codec::Aac => Box::new(AdtsSource::new(reader)?) as Box<dyn Source + Send>,
+            hls::Codec::Mp3 => Box::new(Decoder::new(reader)?),
+        })
+    })
+}
+
 /// Returns the first stream named in the playlist at `url`.
 async fn follow(client: &Client, url: &str) -> Result<String, Box<dyn Error + Send + Sync>> {
     let mut response = client
@@ -131,6 +203,10 @@ async fn follow(client: &Client, url: &str) -> Result<String, Box<dyn Error + Se
         .error_for_status()?;
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await? {
+        // An HLS playlist is the stream itself.
+        if chunk.windows(7).any(|w| w == b"#EXT-X-") {
+            return Ok(url.to_owned());
+        }
         body.extend_from_slice(&chunk);
         // Playlists are tiny, this would be something else.
         if body.len() > 64 * 1024 {

@@ -10,7 +10,7 @@ A modern Winamp for local files and web radio.
   opus-pure for Ogg Opus,
   stream-download, icy-metadata
 - Spectrum: rustfft; EQ: biquad; media keys: souvlaki
-- Station directory: radio-browser.info; filter out HLS entries (`hls=1`) in v1
+- Station directory: radio-browser.info
 - Theme 1: "Modern Dark" (one accent colour) with a segmented spectrum
 - Theme 2: "Console", in the LCARS style, with its own layout
 - Themes 3 and 4: "Commander" and "Terminal", sharing a text mode layout
@@ -26,7 +26,7 @@ A modern Winamp for local files and web radio.
 
 ## Later
 
-- HLS, recording, Winamp skins
+- Recording, Winamp skins
 
 ## Watch out
 

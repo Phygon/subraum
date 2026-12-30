@@ -36,7 +36,6 @@ struct Found {
     url_resolved: String,
     codec: String,
     bitrate: u32,
-    hls: u8,
 }
 
 /// Returns the most popular stations whose name contains `name`.
@@ -69,13 +68,11 @@ pub fn search(name: &str) -> Result<Vec<Station>, Box<dyn Error + Send + Sync>> 
     parse(&body)
 }
 
-/// Parses a search response, leaving out stations that cannot be played.
+/// Parses a search response.
 fn parse(json: &[u8]) -> Result<Vec<Station>, Box<dyn Error + Send + Sync>> {
     let found: Vec<Found> = serde_json::from_slice(json)?;
     Ok(found
         .into_iter()
-        // HLS is not supported yet.
-        .filter(|s| s.hls == 0)
         .map(|s| Station {
             name: s.name.trim().to_owned(),
             url: s.url_resolved,
@@ -157,13 +154,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn skips_unplayable_stations() {
+    fn reads_search_results() {
         let json = br#"[
             {"name":" A ","url_resolved":"http://a","codec":"MP3","bitrate":128,"hls":0},
             {"name":"B","url_resolved":"http://b","codec":"AAC","bitrate":96,"hls":1}
         ]"#;
         let names: Vec<_> = parse(json).unwrap().into_iter().map(|s| s.name).collect();
-        assert_eq!(names, ["A"]);
+        assert_eq!(names, ["A", "B"]);
     }
 
     #[test]
