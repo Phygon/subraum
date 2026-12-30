@@ -14,6 +14,7 @@ use subraum::status::Status;
 
 use super::spectrum;
 use super::theme::Layout;
+use super::tooltip::with_hint;
 use super::view::PlayerView;
 
 /// The texts and flags derived from the playback status.
@@ -65,8 +66,8 @@ impl PlayerView {
         cx: &mut Context<Self>,
         action: Action,
     ) -> Stateful<Div> {
-        div()
-            .id(id)
+        let button = div().id(id);
+        with_hint(button, id, self.theme())
             .cursor_pointer()
             .hover(|style| style.opacity(0.8))
             .child(label.into())

@@ -9,6 +9,7 @@ use gpui::{
 use subraum::playlist::Track;
 use subraum::radio::{self, Station};
 
+use super::tooltip::with_hint;
 use super::view::PlayerView;
 
 actions!(
@@ -178,8 +179,7 @@ impl PlayerView {
                     .text_sm()
                     .when(i == selected, |row| row.bg(rgb(theme.surface)))
                     .child(
-                        div()
-                            .id("star")
+                        with_hint(div().id("star"), "star", &theme)
                             .w_5()
                             .cursor_pointer()
                             .text_color(rgb(if favorite { theme.accent } else { theme.muted }))

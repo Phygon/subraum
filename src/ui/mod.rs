@@ -8,6 +8,7 @@ mod search;
 mod spectrum;
 mod text_input;
 mod theme;
+mod tooltip;
 mod view;
 
 pub use view::{PlayerView, Startup, bind_keys};
