@@ -82,7 +82,8 @@ Playing needs a Vulkan capable graphics driver.
 | `/`, Ctrl+F | station search |
 | Ctrl+D | add or remove favourite |
 | `e` | equalizer |
-| `t`, `m` | next theme, next size |
+| `t`, Shift+`t` | next, previous theme |
+| `m` | next size |
 | `f` | system title bar off/on |
 | Ctrl+Q | quit |
 

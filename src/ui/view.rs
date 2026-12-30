@@ -55,6 +55,7 @@ actions!(
         Forward,
         Backward,
         NextTheme,
+        PreviousTheme,
         NextSize,
         ShowEqualizer
     ]
@@ -91,6 +92,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("f", ToggleFrame, context),
         KeyBinding::new("ctrl-f", FindStation, context),
         KeyBinding::new("t", NextTheme, context),
+        KeyBinding::new("shift-t", PreviousTheme, context),
         KeyBinding::new("ctrl-t", NextTheme, context),
         KeyBinding::new("m", NextSize, context),
         KeyBinding::new("e", ShowEqualizer, context),
@@ -116,6 +118,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("=", VolumeUp, context),
         KeyBinding::new("-", VolumeDown, context),
         KeyBinding::new("t", NextTheme, context),
+        KeyBinding::new("shift-t", PreviousTheme, context),
         KeyBinding::new("m", NextSize, context),
         KeyBinding::new("f", ToggleFrame, context),
         KeyBinding::new("/", FindStation, context),
@@ -374,6 +377,11 @@ impl PlayerView {
 
     pub(super) fn next_theme(&mut self, cx: &mut Context<Self>) {
         self.theme = (self.theme + 1) % self.themes.len();
+        cx.notify();
+    }
+
+    pub(super) fn previous_theme(&mut self, cx: &mut Context<Self>) {
+        self.theme = (self.theme + self.themes.len() - 1) % self.themes.len();
         cx.notify();
     }
 
@@ -782,6 +790,7 @@ impl Render for PlayerView {
             .on_action(cx.listener(|this, _: &PlayPause, _, cx| this.play_pause(cx)))
             .on_action(cx.listener(|this, _: &Stop, _, cx| this.stop(cx)))
             .on_action(cx.listener(|this, _: &NextTheme, _, cx| this.next_theme(cx)))
+            .on_action(cx.listener(|this, _: &PreviousTheme, _, cx| this.previous_theme(cx)))
             .on_action(cx.listener(|this, _: &NextSize, _, cx| this.next_size(cx)))
             .on_action(cx.listener(|this, _: &Next, _, cx| this.next(cx)))
             .on_action(cx.listener(|this, _: &Previous, _, cx| this.previous(cx)))
