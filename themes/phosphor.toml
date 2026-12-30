@@ -1,0 +1,12 @@
+name = "Phosphor"
+layout = "terminal"
+font = "DejaVu Sans Mono"
+
+background = "#000000"
+text = "#33ff33"
+muted = "#1fa81f"
+accent = "#66ff66"
+on_accent = "#000000"
+surface = "#0a2a0a"
+spectrum_high = "#ccffcc"
+panels = ["#1fa81f", "#ccffcc", "#33ff33", "#33ff33"]

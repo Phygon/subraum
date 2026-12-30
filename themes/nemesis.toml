@@ -1,0 +1,12 @@
+name = "Nemesis"
+layout = "console"
+font = "Antonio"
+
+background = "#000000"
+text = "#cce0ff"
+muted = "#7799dd"
+accent = "#66aaff"
+on_accent = "#000000"
+surface = "#0a1430"
+spectrum_high = "#ff6655"
+panels = ["#5588ff", "#99ccff", "#3f6fd0", "#8899cc"]

@@ -134,6 +134,33 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
+/// A row of small blocks, coloured as far as `fraction`.
+pub(super) fn paint_meter(
+    bounds: Bounds<Pixels>,
+    fraction: f32,
+    gradient: [u32; 3],
+    off: u32,
+    window: &mut Window,
+) {
+    const PITCH: f32 = 6.0;
+    let blocks = (f32::from(bounds.size.width) / PITCH) as usize;
+    let height = px(8.);
+    for block in 0..blocks {
+        let position = block as f32 / blocks as f32;
+        let color = if position < fraction {
+            theme::blend(gradient, position)
+        } else {
+            off
+        };
+        let corner = bounds.origin
+            + gpui::point(px(block as f32 * PITCH), (bounds.size.height - height) / 2.);
+        window.paint_quad(fill(
+            Bounds::new(corner, size(px(PITCH - 1.), height)),
+            rgb(color),
+        ));
+    }
+}
+
 /// What the player is started with.
 pub struct Startup {
     /// Given on the command line.
@@ -455,6 +482,7 @@ impl PlayerView {
     pub(super) fn seek_slider(&self, fraction: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let painted = self.seek_bar.clone();
         let (accent, surface) = (self.theme().accent, self.theme().surface);
+        let gradient = self.theme().gradient;
         div()
             .h_3()
             .cursor_pointer()
@@ -467,6 +495,10 @@ impl PlayerView {
                     |_, _, _| (),
                     move |bounds, _, window, _| {
                         painted.set(bounds);
+                        if let Some(gradient) = gradient {
+                            paint_meter(bounds, fraction, gradient, surface, window);
+                            return;
+                        }
                         let height = px(4.);
                         let origin = gpui::point(
                             bounds.origin.x,

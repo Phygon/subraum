@@ -1,0 +1,11 @@
+name = "Gruvbox"
+layout = "modern"
+
+background = "#282828"
+text = "#ebdbb2"
+muted = "#a89984"
+accent = "#fe8019"
+on_accent = "#282828"
+surface = "#3c3836"
+spectrum_high = "#fb4934"
+panels = ["#fe8019", "#d3869b", "#83a598", "#fb4934"]

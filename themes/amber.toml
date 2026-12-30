@@ -1,0 +1,12 @@
+name = "Amber"
+layout = "terminal"
+font = "DejaVu Sans Mono"
+
+background = "#0d0800"
+text = "#ffb000"
+muted = "#b37a00"
+accent = "#ffc53d"
+on_accent = "#000000"
+surface = "#2b1d00"
+spectrum_high = "#ffe0a0"
+panels = ["#b37a00", "#ffe0a0", "#ffb000", "#ffb000"]

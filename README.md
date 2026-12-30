@@ -60,8 +60,8 @@ Playing needs a Vulkan capable graphics driver.
   [radio-browser.info](https://www.radio-browser.info/), favourites, and
   reconnect after network loss.
 - **Spectrum** display and a **ten band equalizer** with presets.
-- **Four themes:** Modern Dark, Console, and the text mode looks Commander and
-  Terminal.
+- **Eleven themes:** Modern Dark, Light, Gruvbox, Nord, Console, Nemesis, and
+  the text mode looks Commander, Terminal, Phosphor, Amber and Btop.
 - **Three sizes:** full window, mini player and a single line strip.
 - **Without title bar** (`f`), if the desktop allows it: a slim bar of its own
   moves, minimizes and closes the window. On Windows from the next start.

@@ -1,0 +1,17 @@
+name = "Btop"
+layout = "terminal"
+font = "DejaVu Sans Mono"
+
+background = "#111216"
+text = "#cccccc"
+muted = "#77787e"
+accent = "#50fa7b"
+on_accent = "#ffffff"
+surface = "#25262c"
+spectrum_high = "#ff5555"
+panels = ["#4a4b52", "#eeeeee", "#5a1f2a", "#5a1f2a"]
+# Optional: rounded frames with a colour per box, a spectrum of dots, and a
+# colour gradient for spectrum, progress and volume.
+boxes = ["#3d7b46", "#8a882e", "#4a43b5"]
+dots = true
+gradient = ["#50fa7b", "#f1fa8c", "#ff5555"]

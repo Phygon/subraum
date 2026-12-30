@@ -1,0 +1,11 @@
+name = "Nord"
+layout = "modern"
+
+background = "#2e3440"
+text = "#eceff4"
+muted = "#8f9bb3"
+accent = "#88c0d0"
+on_accent = "#2e3440"
+surface = "#3b4252"
+spectrum_high = "#ebcb8b"
+panels = ["#88c0d0", "#b48ead", "#81a1c1", "#bf616a"]

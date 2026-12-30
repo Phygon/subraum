@@ -9,11 +9,18 @@ use gpui::Styled;
 use serde::{Deserialize, Deserializer, de::Error};
 use subraum::store;
 
-const BUILT_IN: [&str; 4] = [
+const BUILT_IN: [&str; 11] = [
     include_str!("../../themes/modern-dark.toml"),
+    include_str!("../../themes/light.toml"),
+    include_str!("../../themes/gruvbox.toml"),
+    include_str!("../../themes/nord.toml"),
     include_str!("../../themes/console.toml"),
+    include_str!("../../themes/nemesis.toml"),
     include_str!("../../themes/commander.toml"),
     include_str!("../../themes/terminal.toml"),
+    include_str!("../../themes/phosphor.toml"),
+    include_str!("../../themes/amber.toml"),
+    include_str!("../../themes/btop.toml"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -48,6 +55,30 @@ pub struct Theme {
     pub spectrum_high: u32,
     #[serde(deserialize_with = "colors")]
     pub panels: [u32; 4],
+    /// Text mode: rounds the frames and colours them, one per box.
+    #[serde(default, deserialize_with = "optional_colors")]
+    pub boxes: Option<[u32; 3]>,
+    /// Draws the spectrum as dots.
+    #[serde(default)]
+    pub dots: bool,
+    /// From quiet to loud, for spectrum, progress and volume.
+    #[serde(default, deserialize_with = "optional_colors")]
+    pub gradient: Option<[u32; 3]>,
+}
+
+/// The colour at `position` (0 to 1) of a gradient.
+pub fn blend(gradient: [u32; 3], position: f32) -> u32 {
+    let position = position.clamp(0.0, 1.0) * 2.0;
+    let (from, to, part) = if position < 1.0 {
+        (gradient[0], gradient[1], position)
+    } else {
+        (gradient[1], gradient[2], position - 1.0)
+    };
+    [16, 8, 0].into_iter().fold(0, |color, shift| {
+        let channel = |c: u32| ((c >> shift) & 0xff) as f32;
+        let mixed = channel(from) + (channel(to) - channel(from)) * part;
+        color | ((mixed.round() as u32) << shift)
+    })
 }
 
 impl Theme {
@@ -71,9 +102,21 @@ fn color<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
     parse_color(&text).ok_or_else(|| D::Error::custom(format!("not a #rrggbb colour: {text}")))
 }
 
-fn colors<'de, D: Deserializer<'de>>(deserializer: D) -> Result<[u32; 4], D::Error> {
-    let texts = <[String; 4]>::deserialize(deserializer)?;
-    let mut colors = [0; 4];
+fn optional_colors<'de, D: Deserializer<'de>, const N: usize>(
+    deserializer: D,
+) -> Result<Option<[u32; N]>, D::Error>
+where
+    [String; N]: Deserialize<'de>,
+{
+    colors(deserializer).map(Some)
+}
+
+fn colors<'de, D: Deserializer<'de>, const N: usize>(deserializer: D) -> Result<[u32; N], D::Error>
+where
+    [String; N]: Deserialize<'de>,
+{
+    let texts = <[String; N]>::deserialize(deserializer)?;
+    let mut colors = [0; N];
     for (color, text) in colors.iter_mut().zip(texts) {
         *color = parse_color(&text)
             .ok_or_else(|| D::Error::custom(format!("not a #rrggbb colour: {text}")))?;
@@ -126,6 +169,15 @@ mod tests {
         for text in BUILT_IN {
             toml::from_str::<Theme>(text).unwrap();
         }
+    }
+
+    #[test]
+    fn blends_a_gradient() {
+        let gradient = [0x000000, 0x804020, 0xffffff];
+        assert_eq!(blend(gradient, 0.0), 0x000000);
+        assert_eq!(blend(gradient, 0.25), 0x402010);
+        assert_eq!(blend(gradient, 0.5), 0x804020);
+        assert_eq!(blend(gradient, 1.0), 0xffffff);
     }
 
     #[test]

@@ -1,0 +1,11 @@
+name = "Light"
+layout = "modern"
+
+background = "#f4f4f2"
+text = "#1c1c1e"
+muted = "#6b6b73"
+accent = "#c2410c"
+on_accent = "#ffffff"
+surface = "#e2e2de"
+spectrum_high = "#b91c1c"
+panels = ["#c2410c", "#7c3aed", "#6b6b73", "#b91c1c"]

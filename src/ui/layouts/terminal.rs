@@ -1,10 +1,10 @@
 //! A text mode look: framed boxes and a bar of keys, as in ncurses programs.
 
-use gpui::{Context, Div, FontWeight, IntoElement, Stateful, div, prelude::*, px, rgb};
+use gpui::{Context, Div, FontWeight, IntoElement, Stateful, canvas, div, prelude::*, px, rgb};
 
 use super::{Action, Display};
 use crate::ui::frame::drag_handle;
-use crate::ui::view::PlayerView;
+use crate::ui::view::{PlayerView, paint_meter};
 
 impl PlayerView {
     pub(super) fn terminal(
@@ -42,14 +42,18 @@ impl PlayerView {
             )
             .when_some(display.progress, |now, progress| {
                 now.child(self.seek_slider(progress, cx))
+            })
+            .when_some(self.theme().gradient, |now, gradient| {
+                now.child(self.volume_meter(gradient))
             });
         let spectrum = div().h(px(68.)).child(self.spectrum_bars(8));
+        let [first, second, third] = self.frame_colors();
         let list = self.list(cx);
         // The buttons sit in the top line of the first box, which serves as
         // title bar without the one of the system.
         let background = rgb(self.theme().background);
         let now = self
-            .frame("Subraum", now)
+            .frame("Subraum", first, now)
             .when(own_frame, |top| {
                 top.child(
                     drag_handle(div())
@@ -78,15 +82,47 @@ impl PlayerView {
             .p_2()
             .text_xs()
             .child(now)
-            .child(self.frame("Spectrum", spectrum))
-            .child(self.frame(list_title, list.h_full()).flex_1().min_h_0())
+            .child(self.frame("Spectrum", second, spectrum))
+            .child(
+                self.frame(list_title, third, list.h_full())
+                    .flex_1()
+                    .min_h_0(),
+            )
             .child(self.key_bar(display.playing, cx))
     }
 
-    /// A box with its title set into the top line.
-    fn frame(&self, title: &'static str, content: impl IntoElement) -> Div {
+    fn volume_meter(&self, gradient: [u32; 3]) -> Div {
+        let fraction = f32::from(self.engine.volume()) / 100.0;
         let theme = self.theme();
-        let [line, heading, ..] = theme.panels;
+        let off = theme.surface;
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .text_color(rgb(theme.muted))
+            .child("vol")
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, window, _| {
+                        paint_meter(bounds, fraction, gradient, off, window);
+                    },
+                )
+                .flex_1()
+                .h(px(12.)),
+            )
+    }
+
+    fn frame_colors(&self) -> [u32; 3] {
+        let theme = self.theme();
+        theme.boxes.unwrap_or([theme.panels[0]; 3])
+    }
+
+    /// A box with its title set into the top line.
+    fn frame(&self, title: &'static str, line: u32, content: impl IntoElement) -> Div {
+        let theme = self.theme();
+        let heading = theme.panels[1];
+        let rounded = theme.boxes.is_some();
         div()
             .relative()
             .flex()
@@ -100,6 +136,7 @@ impl PlayerView {
                     .flex_col()
                     .border_1()
                     .border_color(rgb(line))
+                    .when(rounded, |frame| frame.rounded_lg())
                     .px_2()
                     // Clears the title, which reaches into the box.
                     .pt(px(12.))
