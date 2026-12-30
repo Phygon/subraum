@@ -71,6 +71,8 @@ pub enum Command {
     },
     Seek(Seek),
     /// `None` toggles.
+    Record(Option<bool>),
+    /// `None` toggles.
     Shuffle(Option<bool>),
     /// `None` goes to the next mode.
     Repeat(Option<Repeat>),

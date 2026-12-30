@@ -40,9 +40,9 @@
 - [x] Remember playlist and volume
 - [x] HLS radio: raw AAC/MP3 and MPEG-TS segments, ID3 titles (no fMP4, no
   encryption)
-- [ ] Record web radio (Shift+R, button, "record [on|off]"): write the stream
-  unchanged to ~/Music/Subraum/<station>/, one file per title; MP3 and AAC
-  first, Ogg and Opus later
+- [x] Record web radio (MP3 and AAC, also HLS): Shift+R, button,
+  "record [on|off]", one file per title
+- [ ] Record Ogg and Opus streams
 - [ ] Search within the playlist
 - [ ] Gapless playback
 - [ ] Theme list to pick from, instead of only stepping through

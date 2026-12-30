@@ -50,6 +50,7 @@ actions!(
         Save,
         ToggleShuffle,
         CycleRepeat,
+        ToggleRecording,
         ToggleFrame,
         FindStation,
         Forward,
@@ -89,6 +90,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-s", Save, context),
         KeyBinding::new("z", ToggleShuffle, context),
         KeyBinding::new("r", CycleRepeat, context),
+        KeyBinding::new("shift-r", ToggleRecording, context),
         KeyBinding::new("f", ToggleFrame, context),
         KeyBinding::new("ctrl-f", FindStation, context),
         KeyBinding::new("t", NextTheme, context),
@@ -250,6 +252,10 @@ impl PlayerView {
                 let ticked = this.update(cx, |this, cx| {
                     this.engine.tick();
                     this.advance(cx);
+                    if let Some(error) = this.engine.take_record_error() {
+                        this.notice = format!("Recording failed: {error}");
+                        cx.notify();
+                    }
                     this.sync_media(cx);
                     this.serve_remote(cx);
                     this.notify_followers();
@@ -557,6 +563,23 @@ impl PlayerView {
         cx.notify();
     }
 
+    pub(super) fn set_recording(&mut self, on: bool) -> Result<(), String> {
+        let folder = if on {
+            Some(audio::recordings_folder().ok_or("no folder for recordings")?)
+        } else {
+            None
+        };
+        self.engine.record(folder)
+    }
+
+    pub(super) fn toggle_recording(&mut self, cx: &mut Context<Self>) {
+        self.notice = match self.set_recording(!self.engine.is_recording()) {
+            Ok(()) => String::new(),
+            Err(error) => format!("Cannot record: {error}"),
+        };
+        cx.notify();
+    }
+
     pub(super) fn cycle_repeat(&mut self, cx: &mut Context<Self>) {
         self.playlist.repeat = self.playlist.repeat.next();
         cx.notify();
@@ -810,6 +833,7 @@ impl Render for PlayerView {
             .on_action(cx.listener(|this, _: &Save, _, cx| this.save_playlist(cx)))
             .on_action(cx.listener(|this, _: &ToggleShuffle, _, cx| this.toggle_shuffle(cx)))
             .on_action(cx.listener(|this, _: &CycleRepeat, _, cx| this.cycle_repeat(cx)))
+            .on_action(cx.listener(|this, _: &ToggleRecording, _, cx| this.toggle_recording(cx)))
             .on_action(cx.listener(|this, _: &ToggleFrame, _, cx| this.toggle_frame(cx)))
             .on_action(cx.listener(|this, _: &FindStation, _, cx| this.find_station(cx)))
             .on_action(cx.listener(|this, _: &search::Close, _, cx| {

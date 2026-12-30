@@ -23,6 +23,7 @@ fn hint(id: &str) -> Option<&'static str> {
         "close" => "Close (Ctrl+Q)",
         "theme" => "Next theme (T, back: Shift+T)",
         "shuffle" => "Shuffle (Z)",
+        "record" => "Record web radio (Shift+R)",
         "repeat" => "Repeat off, all, one (R)",
         "star" => "Favourite (Ctrl+D)",
         "eq-power" => "Equalizer on / off (O)",

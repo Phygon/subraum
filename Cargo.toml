@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 biquad = "0.6.0"
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 dirs = "6"
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }

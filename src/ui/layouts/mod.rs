@@ -112,6 +112,10 @@ impl PlayerView {
                 )
                 .text_color(color(repeat != Repeat::Off)),
             )
+            .child(
+                self.button("record", "● Record", cx, PlayerView::toggle_recording)
+                    .text_color(color(self.engine.is_recording())),
+            )
     }
 
     /// Small views show fewer rows, and only half the bands.

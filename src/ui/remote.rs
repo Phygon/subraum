@@ -103,6 +103,10 @@ impl PlayerView {
                     Seek::Back(step) => status.position.saturating_sub(seconds(step)),
                 });
             }
+            Command::Record(on) => {
+                let on = on.unwrap_or(!self.engine.is_recording());
+                self.set_recording(on)?;
+            }
             Command::Shuffle(shuffle) => {
                 let shuffle = shuffle.unwrap_or(!self.playlist.shuffle());
                 self.playlist.set_shuffle(shuffle);

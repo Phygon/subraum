@@ -14,6 +14,7 @@ Usage:
   subraum play N|remove N|clear  by the number in the list
   subraum radio NAME             play a favourite station
   subraum fav|unfav              remember or forget the current station
+  subraum record [on|off]        save web radio to files
   subraum shuffle [on|off]
   subraum repeat [off|all|one]
   subraum status [--follow] [--json]
@@ -71,6 +72,9 @@ pub fn parse(args: &[String]) -> Result<Invocation, String> {
         ["clear"] => control(Command::Clear),
         ["radio", name @ ..] if !name.is_empty() => control(Command::Radio(name.join(" "))),
         ["seek", position] => control(Command::Seek(seek(position)?)),
+        ["record"] => control(Command::Record(None)),
+        ["record", "on"] => control(Command::Record(Some(true))),
+        ["record", "off"] => control(Command::Record(Some(false))),
         ["shuffle"] => control(Command::Shuffle(None)),
         ["shuffle", "on"] => control(Command::Shuffle(Some(true))),
         ["shuffle", "off"] => control(Command::Shuffle(Some(false))),

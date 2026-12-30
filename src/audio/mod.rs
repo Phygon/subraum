@@ -5,10 +5,12 @@ mod buffered;
 pub mod eq;
 mod hls;
 mod opus;
+mod record;
 mod source;
 pub mod spectrum;
 mod tap;
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,6 +21,7 @@ use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use crate::playlist::Track;
 use buffered::{Starvation, buffered};
 use eq::{EqSettings, Equalized, Equalizer};
+pub use record::default_folder as recordings_folder;
 pub use tap::Samples;
 use tap::Tap;
 
@@ -51,6 +54,7 @@ pub struct Status {
     pub position: Duration,
     /// Length of a file, unknown for streams.
     pub duration: Option<Duration>,
+    pub recording: bool,
 }
 
 #[derive(Default)]
@@ -61,6 +65,11 @@ struct Shared {
     player: Option<Player>,
     starvation: Option<Starvation>,
     status: Status,
+    /// The folder to record into, while recording.
+    record: Option<PathBuf>,
+    record_error: Option<String>,
+    /// The file name extension of the stream, if it can be recorded.
+    format: Option<&'static str>,
 }
 
 /// A stream the user wants to hear, which survives reconnects.
@@ -101,6 +110,7 @@ impl Engine {
 
     /// Starts `track` in the background, replacing what is playing.
     pub fn play(&mut self, track: Track) {
+        self.lock().record = None;
         self.live = matches!(track, Track::Stream { .. }).then(|| Live {
             track: track.clone(),
             connected: false,
@@ -122,6 +132,7 @@ impl Engine {
 
     pub fn stop(&mut self) {
         self.live = None;
+        self.lock().record = None;
         let status = self.lock().status.clone();
         self.reset(Status {
             state: State::Stopped,
@@ -133,7 +144,32 @@ impl Engine {
     /// Stops and forgets the track.
     pub fn close(&mut self) {
         self.live = None;
+        self.lock().record = None;
         self.reset(Status::default());
+    }
+
+    pub fn is_recording(&self) -> bool {
+        self.lock().record.is_some()
+    }
+
+    /// Records the running stream into `folder`, or stops recording.
+    pub fn record(&mut self, folder: Option<PathBuf>) -> Result<(), String> {
+        let mut shared = self.lock();
+        if folder.is_some() {
+            if self.live.is_none() || shared.player.is_none() {
+                return Err("only playing web radio can be recorded".into());
+            }
+            if shared.format.is_none() {
+                return Err("this stream format cannot be recorded yet".into());
+            }
+        }
+        shared.record = folder;
+        Ok(())
+    }
+
+    /// Why recording has stopped by itself, reported once.
+    pub fn take_record_error(&mut self) -> Option<String> {
+        self.lock().record_error.take()
     }
 
     pub fn pause(&mut self) {
@@ -275,7 +311,9 @@ impl Engine {
                 shared.status.position = position;
             }
         }
-        shared.status.clone()
+        let mut status = shared.status.clone();
+        status.recording = shared.record.is_some();
+        status
     }
 
     fn lock(&self) -> MutexGuard<'_, Shared> {
@@ -289,6 +327,7 @@ impl Engine {
         shared.generation += 1;
         shared.player = None;
         shared.starvation = None;
+        shared.format = None;
         shared.status = status;
     }
 

@@ -59,6 +59,9 @@ Playing needs a Vulkan capable graphics driver.
 - **Web radio** with a station search on
   [radio-browser.info](https://www.radio-browser.info/), favourites, and
   reconnect after network loss.
+- **Recording** of web radio (MP3 and AAC, also from HLS) as it is received,
+  one file per title in `~/Music/Subraum/<station>/`. Cuts follow the title
+  information of the station and may be off by a few seconds.
 - **Spectrum** display and a **ten band equalizer** with presets.
 - **Eleven themes:** Modern Dark, Light, Gruvbox, Nord, Console, Nemesis, and
   the text mode looks Commander, Terminal, Phosphor, Amber and Btop.
@@ -84,6 +87,7 @@ The mini player and the strip:
 | `+`, `-` | volume |
 | Up, Down, Enter, Delete | select, play, remove |
 | `z`, `r` | shuffle, repeat |
+| Shift+`r` | record web radio |
 | Ctrl+O, Ctrl+S | open files, save playlist |
 | `/`, Ctrl+F | station search |
 | Ctrl+D | add or remove favourite |
@@ -109,6 +113,7 @@ subraum list [--json]          show the playlist
 subraum play N|remove N|clear  by the number in the list
 subraum radio NAME             play a favourite station
 subraum fav|unfav              remember or forget the current station
+subraum record [on|off]        save web radio to files
 subraum shuffle [on|off]
 subraum repeat [off|all|one]
 subraum status [--follow] [--json]

@@ -22,6 +22,7 @@ use super::Shared;
 use super::aac::{self, AdtsSource};
 use super::hls;
 use super::opus::{self, OpusSource};
+use super::record::Tee;
 use crate::playlist::Track;
 use crate::playlist_file;
 
@@ -86,6 +87,10 @@ fn open_stream(
             .content_type()
             .as_ref()
             .is_some_and(|t| aac::handles(&t.r#type, &t.subtype));
+        let is_mp3 = stream
+            .content_type()
+            .as_ref()
+            .is_some_and(|t| t.subtype.eq_ignore_ascii_case("mpeg"));
         // Buffer about three seconds before starting.
         let prefetch = u64::from(headers.bitrate().unwrap_or(128)) * 1000 / 8 * 3;
         let reader = StreamDownload::from_stream(
@@ -102,10 +107,10 @@ fn open_stream(
         )
         .await
         .map_err(|error| error.to_string())?;
-        Ok::<_, Box<dyn Error + Send + Sync>>(Connection::Direct(reader, headers, is_aac))
+        Ok::<_, Box<dyn Error + Send + Sync>>(Connection::Direct(reader, headers, is_aac, is_mp3))
     })?;
-    let (reader, headers, is_aac) = match opened {
-        Connection::Direct(reader, headers, is_aac) => (reader, headers, is_aac),
+    let (reader, headers, is_aac, is_mp3) = match opened {
+        Connection::Direct(reader, headers, is_aac, is_mp3) => (reader, headers, is_aac, is_mp3),
         Connection::Hls(client, address) => {
             let source = runtime.block_on(open_hls(client, &address, name, generation, shared))?;
             drop(guard);
@@ -116,17 +121,27 @@ fn open_stream(
     let station = headers.name().unwrap_or(url).to_owned();
     update(&shared, generation, |s| s.status.station = station);
 
+    let format = if is_aac {
+        Some("aac")
+    } else {
+        // Ogg and FLAC files need headers of their own, left for later.
+        is_mp3.then_some("mp3")
+    };
+    update(&shared, generation, |s| s.format = format);
     let set_title = move |shared: &Mutex<Shared>, title: String| {
         update(shared, generation, |s| s.status.title = title);
     };
     let icy_shared = shared.clone();
-    let mut reader = IcyMetadataReader::new(reader, headers.metadata_interval(), move |metadata| {
+    let reader = IcyMetadataReader::new(reader, headers.metadata_interval(), move |metadata| {
         if let Ok(metadata) = metadata
             && let Some(title) = metadata.stream_title()
         {
             set_title(&icy_shared, title.to_owned());
         }
     });
+    // Only formats that can be recorded get an extension, the others are
+    // never written.
+    let mut reader = Tee::new(reader, format.unwrap_or("bin"), shared.clone(), generation);
 
     let source: Box<dyn Source + Send> = if is_aac {
         Box::new(AdtsSource::new(reader)?)
@@ -148,6 +163,7 @@ enum Connection {
     Direct(
         StreamDownload<BoundedStorageProvider<MemoryStorageProvider>>,
         IcyHeaders,
+        bool,
         bool,
     ),
     Hls(Client, String),
@@ -184,6 +200,12 @@ async fn open_hls(
     )
     .await
     .map_err(|error| error.to_string())?;
+    let format = match codec {
+        hls::Codec::Aac => "aac",
+        hls::Codec::Mp3 => "mp3",
+    };
+    update(&shared, generation, |s| s.format = Some(format));
+    let reader = Tee::new(reader, format, shared, generation);
     // The decoders block, which is not allowed on a runtime thread.
     tokio::task::block_in_place(|| {
         Ok(match codec {

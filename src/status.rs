@@ -60,6 +60,7 @@ pub struct Status {
     pub volume: u8,
     pub shuffle: bool,
     pub repeat: Repeat,
+    pub recording: bool,
 }
 
 /// Formats as minutes and seconds.
@@ -89,6 +90,7 @@ impl Status {
             volume,
             shuffle: false,
             repeat: Repeat::Off,
+            recording: status.recording,
         }
     }
 
@@ -104,10 +106,11 @@ impl Status {
             State::Ended => "Ended".to_owned(),
             State::Error => format!("Error: {}", self.error.as_deref().unwrap_or("unknown")),
         };
+        let mark = if self.recording { "● REC " } else { "" };
         if self.station.is_empty() {
-            state
+            format!("{mark}{state}")
         } else {
-            format!("{state} · {}", self.station)
+            format!("{mark}{state} · {}", self.station)
         }
     }
 
@@ -174,6 +177,7 @@ mod tests {
                 title: "Song".into(),
                 position: Duration::from_millis(62_900),
                 duration: None,
+                recording: false,
             },
             80,
         );
@@ -187,7 +191,7 @@ mod tests {
         assert!(status.differs(&Status { volume: 1, ..later }));
         assert_eq!(
             serde_json::to_string(&status).unwrap(),
-            r#"{"state":"playing","error":null,"station":"SWR3","title":"Song","position":62,"duration":null,"volume":80,"shuffle":false,"repeat":"off"}"#
+            r#"{"state":"playing","error":null,"station":"SWR3","title":"Song","position":62,"duration":null,"volume":80,"shuffle":false,"repeat":"off","recording":false}"#
         );
     }
 }
