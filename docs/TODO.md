@@ -15,8 +15,8 @@
 - [x] Equalizer
 - [x] Text mode themes "Commander" and "Terminal"
 - [x] Single instance and command line control
-- [ ] Desktop entry so that Subraum appears in the application menu (built, run
-  scripts/install.sh and check menu, icon and opening files)
+- [x] Desktop entry so that Subraum appears in the application menu
+  (scripts/install.sh)
 - [x] Windows build (CI; cross-compiling with cargo-xwin would need the .cso
   shaders from a Windows build)
 - [ ] Single instance on Windows (named pipe; built, try the commands of the
