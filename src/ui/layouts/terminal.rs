@@ -14,7 +14,9 @@ impl PlayerView {
         cx: &mut Context<Self>,
     ) -> Div {
         let muted = self.theme().muted;
-        let list_title = if self.eq_panel.open {
+        let list_title = if self.themes_open {
+            "Themes"
+        } else if self.eq_panel.open {
             "Equalizer"
         } else if self.search.is_some() {
             "Radio"
@@ -83,11 +85,7 @@ impl PlayerView {
             .text_xs()
             .child(now)
             .child(self.frame("Spectrum", second, spectrum))
-            .child(
-                self.frame(list_title, third, list.h_full())
-                    .flex_1()
-                    .min_h_0(),
-            )
+            .child(self.frame(list_title, third, list).flex_1().min_h_0())
             .child(self.key_bar(display.playing, cx))
     }
 
@@ -180,7 +178,7 @@ impl PlayerView {
             .child(self.key("radio", "/", "Radio", cx, Self::find_station))
             .child(self.key("eq", "e", "EQ", cx, Self::toggle_equalizer))
             .child(self.key("size", "m", "Mini", cx, Self::next_size))
-            .child(self.key("theme", "t", "Theme", cx, Self::next_theme))
+            .child(self.key("theme", "^T", "Theme", cx, Self::toggle_themes))
             .child(self.key("shuffle", "z", "Shuffle", cx, Self::toggle_shuffle))
             .child(self.key("repeat", "r", "Repeat", cx, Self::cycle_repeat))
             .child(self.key("find", "j", "Find", cx, Self::find_track))

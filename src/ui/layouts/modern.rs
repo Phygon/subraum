@@ -82,7 +82,7 @@ impl PlayerView {
                             .text_color(rgb(theme.text)),
                     )
                     .child(div().flex_1())
-                    .child(self.button("theme", theme.name, cx, Self::next_theme)),
+                    .child(self.button("theme", theme.name, cx, Self::toggle_themes)),
             )
     }
 

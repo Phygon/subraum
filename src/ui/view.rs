@@ -58,12 +58,15 @@ actions!(
         Backward,
         NextTheme,
         PreviousTheme,
+        ShowThemes,
+        CloseThemes,
         NextSize,
         ShowEqualizer
     ]
 );
 
 const CONTEXT: &str = "Player";
+const THEMES_CONTEXT: &str = "Themes";
 /// How far a bar may fall per frame.
 const FALL: f32 = 0.04;
 const VOLUME_STEP: u8 = 5;
@@ -98,7 +101,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-f", FindStation, context),
         KeyBinding::new("t", NextTheme, context),
         KeyBinding::new("shift-t", PreviousTheme, context),
-        KeyBinding::new("ctrl-t", NextTheme, context),
+        KeyBinding::new("ctrl-t", ShowThemes, context),
         KeyBinding::new("m", NextSize, context),
         KeyBinding::new("e", ShowEqualizer, context),
         KeyBinding::new("/", FindStation, context),
@@ -130,6 +133,18 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("f", ToggleFrame, context),
         KeyBinding::new("/", FindStation, context),
         KeyBinding::new("ctrl-f", FindStation, context),
+    ]);
+    let context = Some(THEMES_CONTEXT);
+    cx.bind_keys([
+        KeyBinding::new("escape", CloseThemes, context),
+        KeyBinding::new("enter", CloseThemes, context),
+        KeyBinding::new("ctrl-t", CloseThemes, context),
+        KeyBinding::new("up", PreviousTheme, context),
+        KeyBinding::new("down", NextTheme, context),
+        KeyBinding::new("t", NextTheme, context),
+        KeyBinding::new("shift-t", PreviousTheme, context),
+        KeyBinding::new("space", PlayPause, context),
+        KeyBinding::new("m", NextSize, context),
     ]);
     text_input::bind_keys(cx);
     let context = Some(search::CONTEXT);
@@ -204,6 +219,9 @@ pub struct PlayerView {
     pub(super) favorites: Favorites,
     /// Set while the station search is open.
     pub(super) search: Option<Search>,
+    /// Whether the list of themes is shown.
+    pub(super) themes_open: bool,
+    pub(super) theme_scroll: UniformListScrollHandle,
     /// The selected match, set while the playlist is searched.
     pub(super) find: Option<usize>,
     pub(super) eq_panel: EqPanel,
@@ -324,6 +342,8 @@ impl PlayerView {
             favorites,
             search: None,
             find: None,
+            themes_open: false,
+            theme_scroll: UniformListScrollHandle::new(),
             eq_panel: EqPanel::default(),
             search_scroll: UniformListScrollHandle::new(),
             notice,
@@ -391,12 +411,75 @@ impl PlayerView {
 
     pub(super) fn next_theme(&mut self, cx: &mut Context<Self>) {
         self.theme = (self.theme + 1) % self.themes.len();
+        self.show_theme();
         cx.notify();
     }
 
     pub(super) fn previous_theme(&mut self, cx: &mut Context<Self>) {
         self.theme = (self.theme + self.themes.len() - 1) % self.themes.len();
+        self.show_theme();
         cx.notify();
+    }
+
+    /// Opens the list of themes, or closes it.
+    pub(super) fn toggle_themes(&mut self, cx: &mut Context<Self>) {
+        self.themes_open = !self.themes_open;
+        if self.themes_open {
+            // The list needs room.
+            self.size = ViewSize::Full;
+            self.search = None;
+            self.find = None;
+            self.eq_panel.open = false;
+            self.show_theme();
+        }
+        cx.notify();
+    }
+
+    /// Keeps the current theme visible in the list.
+    fn show_theme(&self) {
+        self.theme_scroll
+            .scroll_to_item(self.theme, ScrollStrategy::Nearest);
+    }
+
+    fn set_theme(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.theme = index;
+        cx.notify();
+    }
+
+    /// One row per theme, the current one marked.
+    pub(super) fn theme_rows(
+        &self,
+        range: Range<usize>,
+        cx: &mut Context<Self>,
+    ) -> Vec<Stateful<gpui::Div>> {
+        let theme = self.theme();
+        range
+            .filter_map(|i| Some((i, self.themes.get(i)?)))
+            .map(|(i, listed)| {
+                theme
+                    .corners(div())
+                    .id(i)
+                    .w_full()
+                    .px_2()
+                    .py_0p5()
+                    .text_sm()
+                    .cursor_pointer()
+                    .when(i == self.theme, |row| {
+                        row.bg(rgb(theme.surface)).text_color(rgb(theme.accent))
+                    })
+                    .child(listed.name.clone())
+                    .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                        this.set_theme(i, cx);
+                        if event.click_count() > 1 {
+                            this.toggle_themes(cx);
+                        }
+                    }))
+            })
+            .collect()
+    }
+
+    pub(super) fn theme_count(&self) -> usize {
+        self.themes.len()
     }
 
     pub(super) fn next_size(&mut self, cx: &mut Context<Self>) {
@@ -404,6 +487,7 @@ impl PlayerView {
         // Panels only exist in the full view.
         self.search = None;
         self.find = None;
+        self.themes_open = false;
         self.eq_panel.open = false;
         cx.notify();
     }
@@ -717,6 +801,7 @@ impl PlayerView {
         self.size = ViewSize::Full;
         self.eq_panel.open = false;
         self.find = None;
+        self.themes_open = false;
         self.search = match self.search {
             Some(_) => None,
             None => {
@@ -832,6 +917,8 @@ impl Render for PlayerView {
         div()
             .key_context(if typing {
                 search::CONTEXT
+            } else if self.themes_open {
+                THEMES_CONTEXT
             } else if self.eq_panel.open {
                 equalizer::CONTEXT
             } else {
@@ -905,6 +992,8 @@ impl Render for PlayerView {
                 }
             }))
             .on_action(cx.listener(|this, _: &FindTrack, _, cx| this.find_track(cx)))
+            .on_action(cx.listener(|this, _: &ShowThemes, _, cx| this.toggle_themes(cx)))
+            .on_action(cx.listener(|this, _: &CloseThemes, _, cx| this.toggle_themes(cx)))
             .on_action(cx.listener(|this, _: &search::ToggleFavorite, _, cx| {
                 this.toggle_favorite(cx);
             }))

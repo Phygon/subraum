@@ -67,6 +67,7 @@ impl PlayerView {
     pub(super) fn toggle_equalizer(&mut self, cx: &mut Context<Self>) {
         self.eq_panel.open = !self.eq_panel.open;
         self.find = None;
+        self.themes_open = false;
         self.eq_panel.dragging = None;
         if self.eq_panel.open {
             // The sliders need room, and replace the station search.

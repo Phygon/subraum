@@ -95,6 +95,7 @@ The mini player and the strip:
 | Ctrl+D | add or remove favourite |
 | `e` | equalizer |
 | `t`, Shift+`t` | next, previous theme |
+| Ctrl+`t` | list of themes |
 | `m` | next size |
 | `f` | system title bar off/on |
 | Ctrl+Q | quit |

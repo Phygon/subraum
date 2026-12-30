@@ -90,7 +90,7 @@ impl PlayerView {
             .child(self.block("open", "OPEN", second, cx, Self::open))
             .child(self.block("save", "SAVE", first, cx, Self::save_playlist))
             .child(self.block("radio", "RADIO", third, cx, Self::find_station))
-            .child(self.block("theme", "THEME", fourth, cx, Self::next_theme))
+            .child(self.block("theme", "THEME", fourth, cx, Self::toggle_themes))
             .child(self.block("eq", "EQ", third, cx, Self::toggle_equalizer))
             .child(div().flex_1().bg(rgb(second)));
 

@@ -21,7 +21,7 @@ fn hint(id: &str) -> Option<&'static str> {
         "frame" => "System title bar (F)",
         "minimize" => "Minimize",
         "close" => "Close (Ctrl+Q)",
-        "theme" => "Next theme (T, back: Shift+T)",
+        "theme" => "Themes (Ctrl+T, step with T and Shift+T)",
         "shuffle" => "Shuffle (Z)",
         "find" => "Search the playlist (J)",
         "record" => "Record web radio (Shift+R)",

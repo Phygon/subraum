@@ -45,4 +45,4 @@
 - [ ] Record Ogg and Opus streams
 - [x] Search within the playlist (J)
 - [x] Gapless playback
-- [ ] Theme list to pick from, instead of only stepping through
+- [x] Theme list to pick from (theme button, Ctrl+T)

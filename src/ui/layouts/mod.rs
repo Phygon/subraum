@@ -149,6 +149,17 @@ impl PlayerView {
         if self.eq_panel.open {
             return content.child(self.equalizer_panel(cx));
         }
+        if self.themes_open {
+            return content.child(
+                uniform_list(
+                    "themes",
+                    self.theme_count(),
+                    cx.processor(|this, range, _, cx| this.theme_rows(range, cx)),
+                )
+                .track_scroll(&self.theme_scroll)
+                .flex_1(),
+            );
+        }
         match &self.search {
             Some(search) => content.child(self.search_panel(search, cx)),
             None => content

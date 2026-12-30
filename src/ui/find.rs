@@ -20,6 +20,7 @@ impl PlayerView {
         self.size = subraum::session::ViewSize::Full;
         self.eq_panel.open = false;
         self.search = None;
+        self.themes_open = false;
         match self.find {
             Some(_) => self.close_find(cx),
             None => {
