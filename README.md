@@ -90,6 +90,7 @@ The mini player and the strip:
 | Shift+`r` | record web radio |
 | Ctrl+O, Ctrl+S | open files, save playlist |
 | `/`, Ctrl+F | station search |
+| `j` | search the playlist |
 | Ctrl+D | add or remove favourite |
 | `e` | equalizer |
 | `t`, Shift+`t` | next, previous theme |

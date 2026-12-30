@@ -53,6 +53,7 @@ actions!(
         ToggleRecording,
         ToggleFrame,
         FindStation,
+        FindTrack,
         Forward,
         Backward,
         NextTheme,
@@ -99,6 +100,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("m", NextSize, context),
         KeyBinding::new("e", ShowEqualizer, context),
         KeyBinding::new("/", FindStation, context),
+        KeyBinding::new("j", FindTrack, context),
+        KeyBinding::new("ctrl-j", FindTrack, context),
         KeyBinding::new("ctrl-d", search::ToggleFavorite, context),
     ]);
     let context = Some(equalizer::CONTEXT);
@@ -199,6 +202,8 @@ pub struct PlayerView {
     pub(super) favorites: Favorites,
     /// Set while the station search is open.
     pub(super) search: Option<Search>,
+    /// The selected match, set while the playlist is searched.
+    pub(super) find: Option<usize>,
     pub(super) eq_panel: EqPanel,
     pub(super) query: Entity<TextInput>,
     pub(super) search_scroll: UniformListScrollHandle,
@@ -316,6 +321,7 @@ impl PlayerView {
             seek_bar: Rc::default(),
             favorites,
             search: None,
+            find: None,
             eq_panel: EqPanel::default(),
             search_scroll: UniformListScrollHandle::new(),
             notice,
@@ -395,6 +401,7 @@ impl PlayerView {
         self.size = self.size.next();
         // Panels only exist in the full view.
         self.search = None;
+        self.find = None;
         self.eq_panel.open = false;
         cx.notify();
     }
@@ -683,6 +690,7 @@ impl PlayerView {
         // The results need room.
         self.size = ViewSize::Full;
         self.eq_panel.open = false;
+        self.find = None;
         self.search = match self.search {
             Some(_) => None,
             None => {
@@ -698,14 +706,19 @@ impl PlayerView {
         range: Range<usize>,
         cx: &mut Context<Self>,
     ) -> Vec<Stateful<gpui::Div>> {
+        let shown = self.shown(cx);
         range
-            .map(|i| {
+            .filter_map(|row| Some((row, *shown.get(row)?)))
+            .map(|(row, i)| {
                 let current = self.playlist.current() == Some(i);
                 let favorite = matches!(
                     &self.playlist.tracks()[i],
                     Track::Stream { url, .. } if self.favorites.contains(url)
                 );
-                let selected = self.selected == i;
+                let selected = match self.find {
+                    Some(found) => found == row,
+                    None => self.selected == i,
+                };
                 let theme = self.theme();
                 // The console layout fills the current row, the other one
                 // only colours its text.
@@ -746,7 +759,13 @@ impl PlayerView {
                         row.child(div().text_color(rgb(muted)).child(clock(duration)))
                     })
                     .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                        if event.click_count() > 1 {
+                        if this.find.is_some() {
+                            this.find = Some(row);
+                            if event.click_count() > 1 {
+                                this.find_submit(cx);
+                            }
+                            cx.notify();
+                        } else if event.click_count() > 1 {
                             this.play(i, cx);
                         } else {
                             this.select(i, cx);
@@ -773,12 +792,9 @@ impl Render for PlayerView {
         self.resize_window(window, own_frame);
         // Typing goes to the search field while the search is open.
         let field = self.query.focus_handle(cx);
-        if self.search.is_some() != field.is_focused(window) {
-            let target = if self.search.is_some() {
-                &field
-            } else {
-                &self.focus
-            };
+        let typing = self.search.is_some() || self.find.is_some();
+        if typing != field.is_focused(window) {
+            let target = if typing { &field } else { &self.focus };
             window.focus(target, cx);
         }
         // Redraw continuously while the window is visible.
@@ -788,7 +804,7 @@ impl Render for PlayerView {
         let theme = self.theme().clone();
 
         div()
-            .key_context(if self.search.is_some() {
+            .key_context(if typing {
                 search::CONTEXT
             } else if self.eq_panel.open {
                 equalizer::CONTEXT
@@ -838,15 +854,31 @@ impl Render for PlayerView {
             .on_action(cx.listener(|this, _: &FindStation, _, cx| this.find_station(cx)))
             .on_action(cx.listener(|this, _: &search::Close, _, cx| {
                 this.search = None;
+                this.close_find(cx);
                 cx.notify();
             }))
-            .on_action(cx.listener(|this, _: &search::Submit, _, cx| this.search_submit(cx)))
+            .on_action(cx.listener(|this, _: &search::Submit, _, cx| {
+                if this.find.is_some() {
+                    this.find_submit(cx);
+                } else {
+                    this.search_submit(cx);
+                }
+            }))
             .on_action(cx.listener(|this, _: &search::SearchUp, _, cx| {
-                this.search_move(false, cx);
+                if this.find.is_some() {
+                    this.find_move(false, cx);
+                } else {
+                    this.search_move(false, cx);
+                }
             }))
             .on_action(cx.listener(|this, _: &search::SearchDown, _, cx| {
-                this.search_move(true, cx);
+                if this.find.is_some() {
+                    this.find_move(true, cx);
+                } else {
+                    this.search_move(true, cx);
+                }
             }))
+            .on_action(cx.listener(|this, _: &FindTrack, _, cx| this.find_track(cx)))
             .on_action(cx.listener(|this, _: &search::ToggleFavorite, _, cx| {
                 this.toggle_favorite(cx);
             }))

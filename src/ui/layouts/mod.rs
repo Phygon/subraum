@@ -91,6 +91,10 @@ impl PlayerView {
             .gap_3()
             .text_xs()
             .child(
+                self.button("find", "Find", cx, PlayerView::find_track)
+                    .text_color(color(self.find.is_some())),
+            )
+            .child(
                 self.button(
                     "shuffle",
                     if shuffle {
@@ -147,15 +151,30 @@ impl PlayerView {
         }
         match &self.search {
             Some(search) => content.child(self.search_panel(search, cx)),
-            None => content.child(
-                uniform_list(
-                    "playlist",
-                    self.playlist.tracks().len(),
-                    cx.processor(|this, range, _, cx| this.rows(range, cx)),
-                )
-                .track_scroll(&self.scroll)
-                .flex_1(),
-            ),
+            None => content
+                .when(self.find.is_some(), |content| {
+                    let theme = self.theme();
+                    content.child(
+                        theme
+                            .corners(div())
+                            .mb_1()
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(rgb(theme.accent))
+                            .text_sm()
+                            .child(self.query.clone()),
+                    )
+                })
+                .child(
+                    uniform_list(
+                        "playlist",
+                        self.shown(cx).len(),
+                        cx.processor(|this, range, _, cx| this.rows(range, cx)),
+                    )
+                    .track_scroll(&self.scroll)
+                    .flex_1(),
+                ),
         }
     }
 }

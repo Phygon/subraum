@@ -183,6 +183,7 @@ impl PlayerView {
             .child(self.key("theme", "t", "Theme", cx, Self::next_theme))
             .child(self.key("shuffle", "z", "Shuffle", cx, Self::toggle_shuffle))
             .child(self.key("repeat", "r", "Repeat", cx, Self::cycle_repeat))
+            .child(self.key("find", "j", "Find", cx, Self::find_track))
             .child(self.key("record", "R", "Rec", cx, Self::toggle_recording))
             .child(volume)
     }

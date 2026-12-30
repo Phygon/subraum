@@ -1,6 +1,7 @@
 //! The player window.
 
 mod equalizer;
+mod find;
 mod frame;
 mod layouts;
 mod media;

@@ -33,6 +33,11 @@ pub struct Search {
 impl PlayerView {
     /// Returns to the favourites when the search field is emptied.
     pub(super) fn query_changed(&mut self, cx: &mut Context<Self>) {
+        // A new query of the playlist starts at its first match.
+        if let Some(selected) = &mut self.find {
+            *selected = 0;
+            cx.notify();
+        }
         if self.query.read(cx).text().is_empty()
             && let Some(search) = &mut self.search
         {

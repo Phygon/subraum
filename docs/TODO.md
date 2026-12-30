@@ -43,6 +43,6 @@
 - [x] Record web radio (MP3 and AAC, also HLS): Shift+R, button,
   "record [on|off]", one file per title
 - [ ] Record Ogg and Opus streams
-- [ ] Search within the playlist
+- [x] Search within the playlist (J)
 - [ ] Gapless playback
 - [ ] Theme list to pick from, instead of only stepping through
