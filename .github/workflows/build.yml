@@ -58,8 +58,12 @@ jobs:
       - run: >
           cd subraum-windows-x86_64 &&
           zip -r "../subraum-$GITHUB_REF_NAME-windows-x86_64.zip" .
-      - run: >
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
-          --generate-notes *.zip subraum-linux-x86_64/*.tar.gz
+      # The release may already exist, if the tag was made with it on GitHub.
+      - run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+              gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" --clobber \
+              *.zip subraum-linux-x86_64/*.tar.gz
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
