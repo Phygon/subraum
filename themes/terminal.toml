@@ -1,0 +1,13 @@
+name = "Terminal"
+layout = "terminal"
+font = "DejaVu Sans Mono"
+
+background = "#0b0e0b"
+text = "#8fd68f"
+muted = "#5a9a5a"
+accent = "#4ce04c"
+on_accent = "#000000"
+surface = "#172a17"
+spectrum_high = "#e0c040"
+# Terminal layout: frames, titles, key bar, current row.
+panels = ["#3a7a3a", "#d8ffd8", "#4ce04c", "#4ce04c"]

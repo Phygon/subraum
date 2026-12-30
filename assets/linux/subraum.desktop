@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Subraum
+GenericName=Music Player
+Comment=Play local files and web radio
+Comment[de]=Lokale Musik und Webradio abspielen
+Exec=subraum %F
+Icon=subraum
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;audio;radio;winamp;
+MimeType=audio/aac;audio/flac;audio/mp4;audio/mpeg;audio/ogg;audio/x-flac;audio/x-m4a;audio/x-opus+ogg;audio/x-vorbis+ogg;audio/x-wav;inode/directory;audio/x-mpegurl;audio/mpegurl;audio/x-scpls;application/vnd.apple.mpegurl;
+StartupNotify=true
+StartupWMClass=subraum

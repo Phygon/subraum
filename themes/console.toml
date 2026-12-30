@@ -1,0 +1,12 @@
+name = "Console"
+layout = "console"
+font = "Antonio"
+
+background = "#000000"
+text = "#ffcc99"
+muted = "#9999ff"
+accent = "#ff9900"
+on_accent = "#000000"
+surface = "#1c140a"
+spectrum_high = "#cc6666"
+panels = ["#ff9900", "#cc99cc", "#9999ff", "#cc6666"]

@@ -1,0 +1,13 @@
+name = "Commander"
+layout = "terminal"
+font = "DejaVu Sans Mono"
+
+background = "#0000a8"
+text = "#dddddd"
+muted = "#55ffff"
+accent = "#55ff55"
+on_accent = "#000000"
+surface = "#1c1cc4"
+spectrum_high = "#ffff55"
+# Terminal layout: frames, titles, key bar, current row.
+panels = ["#55ffff", "#ffff55", "#00aaaa", "#00aaaa"]

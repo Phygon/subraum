@@ -1,0 +1,12 @@
+name = "Modern Dark"
+layout = "modern"
+
+background = "#141417"
+text = "#eeeeee"
+muted = "#8a8a93"
+accent = "#ff914d"
+on_accent = "#141417"
+surface = "#222228"
+spectrum_high = "#ff914d"
+# Blocks and buttons of the console layout.
+panels = ["#ff914d", "#b894ff", "#8a8a93", "#c96a6a"]
