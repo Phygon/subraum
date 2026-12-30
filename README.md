@@ -3,11 +3,13 @@
 A small music player for local files and web radio, in the spirit of Winamp,
 written in Rust with [GPUI](https://www.gpui.rs/).
 
-| | |
+| | Formats |
 |---|---|
 | **Audio** | MP3, AAC (M4A/MP4 and ADTS; HE-AAC in streams), FLAC, Ogg Vorbis, Opus, WAV |
 | **Streams** | HTTP(S) web radio with song titles; HLS is not supported |
 | **Playlists** | read M3U, M3U8 and PLS (also as station links); write M3U/M3U8 |
+
+![Eight of the themes](docs/screenshots/themes.png)
 
 ## Quick install
 
@@ -67,6 +69,12 @@ Playing needs a Vulkan capable graphics driver.
   moves, minimizes and closes the window. On Windows from the next start.
 - **Media keys** and desktop media controls (MPRIS).
 - **Command line control** of the running player (Linux).
+
+The mini player and the strip:
+
+<img src="docs/screenshots/mini.png" width="360" alt="Mini player">
+
+<img src="docs/screenshots/strip.png" width="640" alt="Single line strip">
 
 ## Keys
 
