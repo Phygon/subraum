@@ -17,8 +17,8 @@
 - [x] Single instance and command line control
 - [ ] Desktop entry so that Subraum appears in the application menu (built, run
   scripts/install.sh and check menu, icon and opening files)
-- [ ] Windows build (builds and passes the tests in CI, never started on
-  Windows. Cross-compiling with cargo-xwin needs the .cso shaders from there)
+- [x] Windows build (CI; cross-compiling with cargo-xwin would need the .cso
+  shaders from a Windows build)
 - [ ] Single instance on Windows (named pipe), only Unix so far
 - [x] Playlist files: open .m3u, .m3u8 and .pls (command line, drop, "Open
   with", --add)
