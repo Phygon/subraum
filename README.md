@@ -20,8 +20,6 @@ Download the Windows zip from the
 anywhere and run `subraum.exe`. There is no installer, and the program is not
 signed, so Windows may warn before the first start.
 
-Windows support is new. The command line works as on Linux, see below.
-
 ### Linux
 
 A Linux archive from the
@@ -54,18 +52,21 @@ Playing needs a Vulkan capable graphics driver.
 ## Features
 
 - **Playlist** of files and streams, filled from the command line, by drag and
-  drop or with *Open*. Shows artist and title from file tags, has shuffle and
-  repeat, and is restored at the next start together with the volume.
+  drop or with *Open*. Shows artist and title from file tags, has a search,
+  shuffle and repeat, and is restored at the next start together with the
+  volume.
 - **Web radio** with a station search on
   [radio-browser.info](https://www.radio-browser.info/), favourites, and
   reconnect after network loss.
 - **Recording** of web radio (MP3, AAC, Opus, Vorbis, also from HLS) as it is received,
   one file per title in `~/Music/Subraum/<station>/`. Cuts follow the title
-  information of the station and may be off by a few seconds.
+  information of the station and may be off by a few seconds. Stop, pause and
+  changing the station end a recording.
 - **Gapless** playback of files.
 - **Spectrum** display and a **ten band equalizer** with presets.
 - **Eleven themes:** Modern Dark, Light, Gruvbox, Nord, Console, Nemesis, and
-  the text mode looks Commander, Terminal, Phosphor, Amber and Btop.
+  the text mode looks Commander, Terminal, Phosphor, Amber and Btop, to pick
+  from a list.
 - **Three sizes:** full window, mini player and a single line strip.
 - **Without title bar** (`f`), if the desktop allows it: a slim bar of its own
   moves, minimizes and closes the window. On Windows the window reopens for that.
@@ -80,6 +81,8 @@ The mini player and the strip:
 
 ## Keys
 
+Hovering over a button shows its key.
+
 | Key | Action |
 |---|---|
 | Space, `s` | play/pause, stop |
@@ -91,9 +94,9 @@ The mini player and the strip:
 | Shift+`r` | record web radio |
 | Ctrl+O, Ctrl+S | open files, save playlist |
 | `/`, Ctrl+F | station search |
-| `j` | search the playlist |
+| `j`, Ctrl+`j` | search the playlist |
 | Ctrl+D | add or remove favourite |
-| `e` | equalizer |
+| `e` | equalizer; in it: arrows adjust, `0` zero, `o` on/off, `r` preset |
 | `t`, Shift+`t` | next, previous theme |
 | Ctrl+`t` | list of themes |
 | `m` | next size |
@@ -134,9 +137,12 @@ subraum status --follow --json | jq --unbuffered -r .title
 ## Settings and themes
 
 Settings, favourites and the playlist are kept in `~/.config/subraum/`
-(Windows: `%APPDATA%\subraum\`). A theme
-is a TOML file: copy one from [`themes/`](themes/) to
-the `themes` folder there, give it a new `name` and change the colours.
+(Windows: `%APPDATA%\subraum\`).
+
+A theme is a TOML file: copy one from [`themes/`](themes/) to the `themes`
+folder there, give it a new `name` and change the colours. Text mode themes
+can also set `boxes`, `dots` and `gradient`, see
+[`themes/btop.toml`](themes/btop.toml).
 
 ## Licence
 
