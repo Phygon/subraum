@@ -38,3 +38,6 @@
 - [x] Seek bar for files
 - [x] Show artist and title from file tags
 - [x] Remember playlist and volume
+- [ ] Record web radio (Shift+R, button, "record [on|off]"): write the stream
+  unchanged to ~/Music/Subraum/<station>/, one file per title; MP3 and AAC
+  first, Ogg and Opus later
