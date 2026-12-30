@@ -13,7 +13,7 @@ mod theme;
 mod tooltip;
 mod view;
 
-pub use frame::decorations;
+pub use frame::window_options;
 
 pub use view::{PlayerView, Startup, bind_keys};
 

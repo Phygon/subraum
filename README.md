@@ -68,7 +68,7 @@ Playing needs a Vulkan capable graphics driver.
   the text mode looks Commander, Terminal, Phosphor, Amber and Btop.
 - **Three sizes:** full window, mini player and a single line strip.
 - **Without title bar** (`f`), if the desktop allows it: a slim bar of its own
-  moves, minimizes and closes the window. On Windows from the next start.
+  moves, minimizes and closes the window. On Windows the window reopens for that.
 - **Media keys** and desktop media controls (MPRIS).
 - **Command line control** of the running player.
 

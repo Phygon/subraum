@@ -237,8 +237,8 @@ pub struct PlayerView {
     /// its own title bar.
     window_size: (ViewSize, bool),
     pub(super) frameless: bool,
-    /// What `frameless` was when the window was created.
-    pub(super) created_frameless: bool,
+    /// What `frameless` was when the current window was created.
+    pub(super) window_frameless: bool,
     /// Set when the desktop has to be told about `frameless`.
     pub(super) frame_requested: bool,
     /// Restored when going back to the full view.
@@ -328,7 +328,7 @@ impl PlayerView {
             size: view_size,
             window_size: (ViewSize::Full, false),
             frameless,
-            created_frameless: frameless,
+            window_frameless: frameless,
             frame_requested: false,
             full_window: window.viewport_size(),
             query,
@@ -389,6 +389,17 @@ impl PlayerView {
             view.play(first, cx);
         }
         view
+    }
+
+    /// Takes over a new window.
+    pub(super) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.window = window.window_handle();
+        self.window_frameless = self.frameless;
+        self.focus.focus(window, cx);
+        // The media controls belong to a window.
+        self.media = None;
+        self.media = media::connect(window);
+        cx.notify();
     }
 
     pub(super) fn play(&mut self, index: usize, cx: &mut Context<Self>) {

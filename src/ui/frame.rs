@@ -2,8 +2,9 @@
 //! move, minimize and close it, and edges to resize it.
 
 use gpui::{
-    Context, CursorStyle, Decorations, Div, MouseButton, ResizeEdge, Stateful, Window,
-    WindowControlArea, WindowDecorations, div, prelude::*, px, rgb,
+    Context, CursorStyle, Decorations, Div, MouseButton, ResizeEdge, Stateful, TitlebarOptions,
+    Window, WindowBounds, WindowControlArea, WindowDecorations, WindowOptions, div, prelude::*, px,
+    rgb,
 };
 
 use subraum::session::ViewSize;
@@ -17,11 +18,27 @@ pub const BAR: f32 = 20.0;
 const EDGE: f32 = 4.0;
 const CORNER: f32 = 10.0;
 
-pub fn decorations(frameless: bool) -> WindowDecorations {
+fn decorations(frameless: bool) -> WindowDecorations {
     if frameless {
         WindowDecorations::Client
     } else {
         WindowDecorations::Server
+    }
+}
+
+/// How the player window is opened.
+pub fn window_options(frameless: bool, bounds: WindowBounds) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(bounds),
+        titlebar: Some(TitlebarOptions {
+            title: Some("Subraum".into()),
+            // Removes the title bar on Windows.
+            appears_transparent: frameless,
+            ..Default::default()
+        }),
+        app_id: Some("subraum".into()),
+        window_decorations: Some(decorations(frameless)),
+        ..Default::default()
     }
 }
 
@@ -36,18 +53,51 @@ pub fn drag_handle(element: Div) -> Div {
 impl PlayerView {
     pub(super) fn toggle_frame(&mut self, cx: &mut Context<Self>) {
         self.frameless = !self.frameless;
-        // Windows only decides this when the window is created.
+        // Windows only decides this when a window is created.
         if cfg!(windows) {
-            self.notice = "The title bar changes at the next start.".into();
+            self.reopen_window(cx);
+        } else {
+            self.frame_requested = true;
         }
-        self.frame_requested = true;
         cx.notify();
+    }
+
+    /// Moves the player into a new window at the same place, which has the
+    /// title bar as wanted now.
+    fn reopen_window(&mut self, cx: &mut Context<Self>) {
+        let view = cx.entity();
+        let old = self.window;
+        let frameless = self.frameless;
+        // The window cannot be replaced while it handles this event.
+        cx.defer(move |cx| {
+            let Ok(bounds) = old.update(cx, |_, window, _| window.window_bounds()) else {
+                return;
+            };
+            let shown = view.clone();
+            let opened = cx.open_window(window_options(frameless, bounds), |window, cx| {
+                shown.update(cx, |this, cx| this.attach(window, cx));
+                shown
+            });
+            cx.spawn(async move |cx| match opened.await {
+                // Only now, closing the last window would quit.
+                Ok(_) => {
+                    old.update(cx, |_, window, _| window.remove_window()).ok();
+                }
+                Err(error) => {
+                    view.update(cx, |this, cx| {
+                        this.notice = format!("Could not reopen the window: {error:#}");
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
+        });
     }
 
     /// Whether the player has to provide the window controls itself.
     pub(super) fn own_frame(&mut self, window: &mut Window) -> bool {
         if cfg!(windows) {
-            return self.created_frameless;
+            return self.window_frameless;
         }
         if std::mem::take(&mut self.frame_requested) {
             window.request_decorations(decorations(self.frameless));

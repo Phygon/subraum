@@ -6,10 +6,7 @@ mod ui;
 use std::io::Write;
 use std::process::ExitCode;
 
-use gpui::{
-    App, Bounds, KeyBinding, TitlebarOptions, WindowBounds, WindowOptions, actions, prelude::*, px,
-    size,
-};
+use gpui::{App, Bounds, KeyBinding, WindowBounds, actions, prelude::*, px, size};
 use subraum::cli::{self, Invocation};
 use subraum::ipc::{self, Answer, Command, Item, Server};
 use subraum::session::{self, Session};
@@ -164,18 +161,7 @@ fn run(items: Vec<Item>, append: bool, server: Option<Server>) {
             .ok()
             .and_then(|path| store::load::<Session>(&path).ok().flatten())
             .is_some_and(|session| session.frameless);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("Subraum".into()),
-                // Removes the title bar on Windows.
-                appears_transparent: frameless,
-                ..Default::default()
-            }),
-            app_id: Some("subraum".into()),
-            window_decorations: Some(ui::decorations(frameless)),
-            ..Default::default()
-        };
+        let options = ui::window_options(frameless, WindowBounds::Windowed(bounds));
         let window = cx.open_window(options, |window, cx| {
             cx.new(|cx| ui::PlayerView::new(startup, window, cx))
         });
